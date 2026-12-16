@@ -125,10 +125,12 @@
       grid-template-columns: repeat(auto-fill, minmax(240px, 350px));
     }
 
-    /* 2枚一組の2列並び：各アイテム最大350px目安（2列で最大720px） */
+    /* 2枚一組の2列並び：中央寄せ・各アイテム最大350px目安（2列で最大720px） */
     .layout-2col {
       grid-template-columns: repeat(2, minmax(0, 350px));
       max-width: 720px;
+      margin-left: auto;
+      margin-right: auto;
     }
 
     @media (max-width: 640px) {
@@ -137,8 +139,9 @@
       }
 
       .layout-2col {
-        grid-template-columns: minmax(0, 1fr);
+        grid-template-columns: minmax(0, 350px);
         max-width: 350px;
+        justify-content: center;
       }
     }
 
