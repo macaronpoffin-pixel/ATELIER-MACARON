@@ -113,26 +113,32 @@
     .layout-group {
       display: grid;
       gap: 20px;
-      margin-bottom: 20px;
+      margin-bottom: 24px;
     }
 
     .layout-group:last-child {
       margin-bottom: 0;
     }
 
-    /* 通常グリッド（PCで複数列、画面幅に応じて自動調整） */
+    /* 通常グリッド：1つあたり最大350px程度に抑える */
     .layout-grid {
-      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(240px, 350px));
     }
 
-    /* 2枚一組の2列並び（スマホ幅では1列に切り替え） */
+    /* 2枚一組の2列並び：各アイテム最大350px目安（2列で最大720px） */
     .layout-2col {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: repeat(2, minmax(0, 350px));
+      max-width: 720px;
     }
 
     @media (max-width: 640px) {
+      .layout-grid {
+        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      }
+
       .layout-2col {
         grid-template-columns: minmax(0, 1fr);
+        max-width: 350px;
       }
     }
 
@@ -144,6 +150,8 @@
       cursor: zoom-in;
       transition: transform 0.25s ease, box-shadow 0.25s ease;
       aspect-ratio: 4 / 3;
+      max-width: 350px;
+      width: 100%;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -240,7 +248,7 @@
     // ==========================================
     // 設定：ここにスプレッドシートのCSV公開URLを貼る
     // ==========================================
-    const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQOTdeTh3aErF9oPaBIjTYLSSCeSegJTeqmzt0o9G26tlYgcKQUGviBoVUCSZ2yMwdbsfPKig4bumcA/pub?gid=2125845266&single=true&output=csv";
+    const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQOTdeTh3aErF9oPaBIjTYLSSCeSegJTeqmzt0o9G26tlYgcKQUGviBoVUCSZ2yMwdbsfPKig4bumcA/pub?gid=0&single=true&output=csv";
 
     // 1行目が見出し行の場合は true にする
     const HAS_HEADER = false;
@@ -302,7 +310,6 @@
       return rows;
     }
 
-    // 配置指定を正規化（2col / 2列 / ペア などを2列扱い、それ以外はgrid）
     function normalizeLayout(rawLayout) {
       const val = (rawLayout || "").trim().toLowerCase();
       if (val === "2col" || val === "2" || val === "pair" || val === "2列") {
@@ -324,8 +331,6 @@
           rows = rows.slice(1);
         }
 
-        // タブ名 -> 連続した同じ配置スタイルごとのグループ配列
-        // 例: [{ layout: "2col", images: [...] }, { layout: "grid", images: [...] }]
         const categoryMap = new Map();
 
         rows.forEach(row => {
