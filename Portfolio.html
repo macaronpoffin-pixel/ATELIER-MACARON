@@ -92,6 +92,8 @@
     .slider-viewport {
       width: 100%;
       overflow: hidden;
+      touch-action: pan-y; /* 縦スクロールはブラウザに任せ、横スワイプを制御しやすくする */
+      user-select: none;
     }
 
     .slider-track {
@@ -99,6 +101,7 @@
       gap: 40px;
       transition: transform 0.45s cubic-bezier(0.25, 1, 0.5, 1);
       align-items: flex-start;
+      will-change: transform;
     }
 
     .tab-panel {
@@ -183,6 +186,7 @@
       height: 100%;
       object-fit: cover;
       display: block;
+      -webkit-user-drag: none; /* ブラウザ標準の画像ドラッグを防止 */
     }
 
     /* ローディング・エラー表示 */
@@ -248,7 +252,7 @@
 
   <main>
     <div id="status" class="status-msg">読み込み中...</div>
-    <div class="slider-viewport">
+    <div class="slider-viewport" id="slider-viewport">
       <div class="slider-track" id="slider-track"></div>
     </div>
   </main>
@@ -263,19 +267,29 @@
     // ==========================================
     // 設定：ここにスプレッドシートのCSV公開URLを貼る
     // ==========================================
-    const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQOTdeTh3aErF9oPaBIjTYLSSCeSegJTeqmzt0o9G26tlYgcKQUGviBoVUCSZ2yMwdbsfPKig4bumcA/pub?gid=2125845266&single=true&output=csv";
+ const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQOTdeTh3aErF9oPaBIjTYLSSCeSegJTeqmzt0o9G26tlYgcKQUGviBoVUCSZ2yMwdbsfPKig4bumcA/pub?gid=2125845266&single=true&output=csv";
 
     // 1行目が見出し行の場合は true にする
     const HAS_HEADER = false;
     // ==========================================
 
     const tabsContainer = document.getElementById("tabs");
+    const sliderViewport = document.getElementById("slider-viewport");
     const sliderTrack = document.getElementById("slider-track");
     const statusEl = document.getElementById("status");
     const modal = document.getElementById("modal");
     const modalImg = document.getElementById("modal-img");
 
     let currentTabIndex = 0;
+    let totalTabs = 0;
+
+    // スワイプ・ドラッグ状態管理
+    let isDragging = false;
+    let dragDirection = null; // "horizontal" | "vertical" | null
+    let startX = 0;
+    let startY = 0;
+    let deltaX = 0;
+    let didSwipeMove = false;
 
     function parseCSV(text) {
       const rows = [];
@@ -341,8 +355,14 @@
       img.src = url;
       img.alt = altText;
       img.loading = "lazy";
+      img.draggable = false;
 
-      item.addEventListener("click", () => openModal(url));
+      item.addEventListener("click", () => {
+        // スワイプ移動直後の誤タップによるモーダル開閉を防止
+        if (didSwipeMove) return;
+        openModal(url);
+      });
+
       item.appendChild(img);
       return item;
     }
@@ -387,8 +407,10 @@
           return;
         }
 
+        totalTabs = categoryMap.size;
         statusEl.style.display = "none";
         renderTabsAndPanels(categoryMap);
+        setupSwipeEvents();
         window.addEventListener("resize", () => updateSliderPosition(false));
 
       } catch (error) {
@@ -442,19 +464,28 @@
       });
     }
 
-    function updateSliderPosition(animate = true) {
+    function getBaseOffset() {
       const firstPanel = sliderTrack.querySelector(".tab-panel");
-      if (!firstPanel) return;
-
+      if (!firstPanel) return 0;
       const panelWidth = firstPanel.getBoundingClientRect().width;
       const gap = 40;
-      const offset = currentTabIndex * (panelWidth + gap);
-
-      sliderTrack.style.transition = animate ? "transform 0.45s cubic-bezier(0.25, 1, 0.5, 1)" : "none";
-      sliderTrack.style.transform = `translateX(-${offset}px)`;
+      return currentTabIndex * (panelWidth + gap);
     }
 
-    function switchTab(index) {
+    function updateSliderPosition(animate = true, extraOffsetPx = 0) {
+      const baseOffset = getBaseOffset();
+      const totalOffset = baseOffset - extraOffsetPx;
+
+      sliderTrack.style.transition = animate
+        ? "transform 0.45s cubic-bezier(0.25, 1, 0.5, 1)"
+        : "none";
+      sliderTrack.style.transform = `translateX(${-totalOffset}px)`;
+    }
+
+    function switchTab(index, scrollTop = true) {
+      if (index < 0) index = 0;
+      if (index >= totalTabs) index = totalTabs - 1;
+
       currentTabIndex = index;
 
       const buttons = document.querySelectorAll(".tab-btn");
@@ -462,10 +493,123 @@
         btn.classList.toggle("active", i === index);
       });
 
-      updateSliderPosition(true);
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      // アクティブなタブボタンが見える位置へヘッダー内をスクロール
+      const activeBtn = buttons[index];
+      if (activeBtn) {
+        activeBtn.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+      }
+
+      updateSliderPosition(true, 0);
+
+      if (scrollTop) {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
     }
 
+    function setupSwipeEvents() {
+      function onStart(clientX, clientY) {
+        if (modal.classList.contains("open")) return;
+        isDragging = true;
+        dragDirection = null;
+        startX = clientX;
+        startY = clientY;
+        deltaX = 0;
+        didSwipeMove = false;
+        sliderTrack.style.transition = "none";
+      }
+
+      function onMove(clientX, clientY, e) {
+        if (!isDragging) return;
+
+        const moveX = clientX - startX;
+        const moveY = clientY - startY;
+
+        if (!dragDirection) {
+          if (Math.abs(moveX) > 10 || Math.abs(moveY) > 10) {
+            dragDirection = Math.abs(moveX) > Math.abs(moveY) ? "horizontal" : "vertical";
+          }
+        }
+
+        if (dragDirection === "vertical") {
+          return;
+        }
+
+        if (dragDirection === "horizontal") {
+          if (e && e.cancelable) e.preventDefault();
+          deltaX = moveX;
+
+          if (Math.abs(deltaX) > 8) {
+            didSwipeMove = true;
+          }
+
+          // 最初のタブで右スワイプ、最後のタブで左スワイプしたときは減速させる
+          let visualDelta = deltaX;
+          const isAtStart = currentTabIndex === 0 && deltaX > 0;
+          const isAtEnd = currentTabIndex === totalTabs - 1 && deltaX < 0;
+          if (isAtStart || isAtEnd) {
+            visualDelta = deltaX * 0.25;
+          }
+
+          updateSliderPosition(false, visualDelta);
+        }
+      }
+
+      function onEnd() {
+        if (!isDragging) return;
+        isDragging = false;
+
+        const threshold = 60; // タブを切り替えるスワイプ距離（px）
+
+        if (dragDirection === "horizontal") {
+          if (deltaX < -threshold && currentTabIndex < totalTabs - 1) {
+            switchTab(currentTabIndex + 1, false);
+          } else if (deltaX > threshold && currentTabIndex > 0) {
+            switchTab(currentTabIndex - 1, false);
+          } else {
+            updateSliderPosition(true, 0);
+          }
+        } else {
+          updateSliderPosition(true, 0);
+        }
+
+        dragDirection = null;
+        deltaX = 0;
+
+        // クリックイベント発火後にリセット
+        setTimeout(() => {
+          didSwipeMove = false;
+        }, 0);
+      }
+
+      // タッチ操作（スマホ・タブレット）
+      sliderViewport.addEventListener("touchstart", (e) => {
+        if (e.touches.length !== 1) return;
+        onStart(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+
+      sliderViewport.addEventListener("touchmove", (e) => {
+        if (e.touches.length !== 1) return;
+        onMove(e.touches[0].clientX, e.touches[0].clientY, e);
+      }, { passive: false });
+
+      sliderViewport.addEventListener("touchend", onEnd);
+      sliderViewport.addEventListener("touchcancel", onEnd);
+
+      // マウスドラッグ操作（PC）
+      sliderViewport.addEventListener("mousedown", (e) => {
+        if (e.button !== 0) return;
+        onStart(e.clientX, e.clientY);
+      });
+
+      window.addEventListener("mousemove", (e) => {
+        if (!isDragging) return;
+        onMove(e.clientX, e.clientY, e);
+      });
+
+      window.addEventListener("mouseup", onEnd);
+    }
+
+    // モーダル制御
     function openModal(url) {
       modalImg.src = url;
       modal.classList.add("open");
