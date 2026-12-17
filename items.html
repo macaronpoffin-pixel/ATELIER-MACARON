@@ -40,23 +40,36 @@
 
   /* 商品カード1つ分の枠 */
   .item-card {
+    position: relative;
     display: flex;
     flex-direction: column;
     background-color: #ffffff;
     box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
-    outline: 2.5px solid transparent;
-    outline-offset: -2.5px;
     border-radius: 8px;
     overflow: hidden;
     text-decoration: none;
-    transition: transform 0.2s ease, outline-color 0.2s ease, box-shadow 0.2s ease;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  /* カード全体を囲む枠線用レイヤー（通常は透明・ホバー時に表示） */
+  .item-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 2.5px solid transparent;
+    border-radius: 8px;
+    pointer-events: none;
+    transition: border-color 0.2s ease;
   }
 
   /* ホバー時のアニメーション */
   .item-card:hover {
     transform: translateY(-3px);
     box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
-    outline-color: #3e9cc9;
+  }
+
+  .item-card:hover::after {
+    border-color: #3e9cc9;
   }
 
   /* 画像エリア */
