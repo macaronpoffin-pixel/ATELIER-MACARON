@@ -120,9 +120,10 @@
       margin-bottom: 0;
     }
 
-    /* 通常グリッド：1つあたり最大350px程度に抑える */
+    /* 通常グリッド：中央寄せ・1つあたり最大350px程度に抑える */
     .layout-grid {
       grid-template-columns: repeat(auto-fill, minmax(240px, 350px));
+      justify-content: center;
     }
 
     /* 2枚一組の2列並び：中央寄せ・各アイテム最大350px目安（2列で最大720px） */
@@ -131,6 +132,7 @@
       max-width: 720px;
       margin-left: auto;
       margin-right: auto;
+      justify-content: center;
     }
 
     @media (max-width: 640px) {
