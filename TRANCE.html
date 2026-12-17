@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <title>Web Speech + DeepL OBS Subtitle</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      font-family: "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
+      overflow: hidden;
+    }
+
+    .controls {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      background: rgba(15, 23, 42, 0.85);
+      color: #f8fafc;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      z-index: 10;
+    }
+
+    .controls select,
+    .controls button {
+      font-size: 13px;
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: 1px solid #475569;
+      background: #1e293b;
+      color: #f8fafc;
+    }
+
+    .controls button {
+      background: #2563eb;
+      border-color: #3b82f6;
+      cursor: pointer;
+    }
+
+    .status {
+      margin-left: auto;
+      color: #93c5fd;
+    }
+
+    .subtitle-stage {
+      position: fixed;
+      left: 5%;
+      right: 5%;
+      bottom: 8%;
+      display: flex;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .subtitle-box {
+      max-width: 90%;
+      padding: 12px 22px;
+      border-radius: 10px;
+      background: rgba(0, 0, 0, 0.72);
+      color: #ffffff;
+      font-size: 28px;
+      font-weight: 700;
+      line-height: 1.45;
+      text-align: center;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+      transition: opacity 0.25s ease;
+    }
+
+    .subtitle-box.empty {
+      opacity: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="controls">
+    <select id="sourceLang">
+      <option value="ja-JP">話者：日本語</option>
+      <option value="en-US">話者：英語</option>
+    </select>
+
+    <select id="targetLang">
+      <option value="EN">→ 英語 (EN)</option>
+      <option value="JA">→ 日本語 (JA)</option>
+      <option value="KO">→ 韓国語 (KO)</option>
+    </select>
+
+    <button id="toggleBtn" type="button">音声認識を開始</button>
+    <span id="statusText" class="status">待機中</span>
+  </div>
+
+  <div class="subtitle-stage">
+    <div id="subtitleBox" class="subtitle-box empty"></div>
+  </div>
+
+  <script>
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const sourceLangEl = document.getElementById("sourceLang");
+    const targetLangEl = document.getElementById("targetLang");
+    const toggleBtn = document.getElementById("toggleBtn");
+    const statusText = document.getElementById("statusText");
+    const subtitleBox = document.getElementById("subtitleBox");
+
+    let recognition = null;
+    let isListening = false;
+    let hideTimer = null;
+
+    function setStatus(msg) {
+      statusText.textContent = msg;
+    }
+
+    function showSubtitle(text, durationMs = 6000) {
+      if (!text || !text.trim()) return;
+      subtitleBox.textContent = text.trim();
+      subtitleBox.classList.remove("empty");
+      clearTimeout(hideTimer);
+      hideTimer = setTimeout(() => {
+        subtitleBox.classList.add("empty");
+      }, durationMs);
+    }
+
+    // ローカルの中継サーバー（プロキシ）経由で翻訳する
+    async function translateText(text, targetLang) {
+      const res = await fetch("http://localhost:3000/translate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text, target_lang: targetLang }),
+      });
+      if (!res.ok) {
+        throw new Error(`翻訳サーバーエラー (${res.status})`);
+      }
+      const data = await res.json();
+      return data.translatedText || "";
+    }
+
+    function initRecognition() {
+      if (!SpeechRecognition) {
+        setStatus("この環境は Web Speech API に非対応です");
+        return null;
+      }
+
+      const rec = new SpeechRecognition();
+      rec.lang = sourceLangEl.value;
+      rec.interimResults = true;
+      rec.continuous = true;
+
+      rec.onstart = () => {
+        isListening = true;
+        toggleBtn.textContent = "停止";
+        setStatus("聞き取り中...");
+      };
+
+      rec.onresult = async (event) => {
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const result = event.results[i];
+          if (!result.isFinal) continue;
+
+          const transcript = result[0].transcript.trim();
+          if (!transcript) continue;
+
+          try {
+            setStatus("翻訳中...");
+            const translated = await translateText(transcript, targetLangEl.value);
+            if (translated) {
+              showSubtitle(translated);
+            }
+            setStatus("聞き取り中...");
+          } catch (err) {
+            setStatus(`翻訳エラー: ${err.message}`);
+          }
+        }
+      };
+
+      rec.onerror = (event) => {
+        setStatus(`音声認識エラー: ${event.error}`);
+      };
+
+      rec.onend = () => {
+        // 連続認識が自動で切れた場合に再開する
+        if (isListening) {
+          try {
+            rec.start();
+          } catch (_) {}
+        } else {
+          toggleBtn.textContent = "音声認識を開始";
+          setStatus("停止中");
+        }
+      };
+
+      return rec;
+    }
+
+    toggleBtn.addEventListener("click", () => {
+      if (!isListening) {
+        recognition = initRecognition();
+        if (!recognition) return;
+        isListening = true;
+        recognition.start();
+      } else {
+        isListening = false;
+        if (recognition) recognition.stop();
+        toggleBtn.textContent = "音声認識を開始";
+        setStatus("停止中");
+      }
+    });
+  </script>
+</body>
+</html>
