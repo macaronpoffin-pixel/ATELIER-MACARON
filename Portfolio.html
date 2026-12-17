@@ -114,36 +114,46 @@
       display: grid;
       gap: 20px;
       margin-bottom: 24px;
+      justify-content: center;
     }
 
     .layout-group:last-child {
       margin-bottom: 0;
     }
 
-    /* 通常グリッド：中央寄せ・1つあたり最大350px程度に抑える */
+    /* 通常グリッド：minmax(240px, 350px) で伸縮 */
     .layout-grid {
       grid-template-columns: repeat(auto-fill, minmax(240px, 350px));
-      justify-content: center;
     }
 
-    /* 2枚一組の2列並び：中央寄せ・各アイテム最大350px目安（2列で最大720px） */
+    /* 2枚一組ブロック：1つあたりの幅変化を通常グリッドと統一 */
     .layout-2col {
-      grid-template-columns: repeat(2, minmax(0, 350px));
-      max-width: 720px;
-      margin-left: auto;
-      margin-right: auto;
+      grid-template-columns: minmax(0, 720px);
+    }
+
+    .pair-block {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(240px, 350px));
+      gap: 20px;
       justify-content: center;
     }
 
-    @media (max-width: 640px) {
+    .pair-block.single {
+      grid-template-columns: minmax(240px, 350px);
+    }
+
+    /* スマホ幅での変化仕様を両方で統一 */
+    @media (max-width: 560px) {
       .layout-grid {
         grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
       }
 
-      .layout-2col {
-        grid-template-columns: minmax(0, 350px);
-        max-width: 350px;
-        justify-content: center;
+      .pair-block {
+        grid-template-columns: repeat(2, minmax(150px, 1fr));
+      }
+
+      .pair-block.single {
+        grid-template-columns: minmax(150px, 350px);
       }
     }
 
@@ -323,6 +333,20 @@
       return "grid";
     }
 
+    function createGalleryItem(url, altText) {
+      const item = document.createElement("div");
+      item.className = "gallery-item";
+
+      const img = document.createElement("img");
+      img.src = url;
+      img.alt = altText;
+      img.loading = "lazy";
+
+      item.addEventListener("click", () => openModal(url));
+      item.appendChild(img);
+      return item;
+    }
+
     async function initGallery() {
       try {
         const fetchUrl = CSV_URL + (CSV_URL.includes("?") ? "&" : "?") + "t=" + Date.now();
@@ -392,20 +416,23 @@
           const groupEl = document.createElement("div");
           groupEl.className = `layout-group layout-${group.layout}`;
 
-          group.images.forEach(url => {
-            const item = document.createElement("div");
-            item.className = "gallery-item";
+          if (group.layout === "2col") {
+            for (let i = 0; i < group.images.length; i += 2) {
+              const pairUrls = group.images.slice(i, i + 2);
+              const pairEl = document.createElement("div");
+              pairEl.className = "pair-block" + (pairUrls.length === 1 ? " single" : "");
 
-            const img = document.createElement("img");
-            img.src = url;
-            img.alt = categoryName;
-            img.loading = "lazy";
+              pairUrls.forEach(url => {
+                pairEl.appendChild(createGalleryItem(url, categoryName));
+              });
 
-            item.addEventListener("click", () => openModal(url));
-
-            item.appendChild(img);
-            groupEl.appendChild(item);
-          });
+              groupEl.appendChild(pairEl);
+            }
+          } else {
+            group.images.forEach(url => {
+              groupEl.appendChild(createGalleryItem(url, categoryName));
+            });
+          }
 
           panel.appendChild(groupEl);
         });
