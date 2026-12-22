@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Webサイト一覧</title>
+<style>
+  /* 全体の背景 */
+  body {
+    background-color: #f9f9f9;
+    font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
+    margin: 0;
+    padding: 30px 15px;
+  }
+
+  /* リード文の枠 */
+  .text-wrap {
+    container-type: inline-size;
+    max-width: 960px;
+    margin: 0 auto 20px auto;
+  }
+
+  .text {
+    white-space: nowrap;
+    font-size: clamp(10px, 3.2cqw, 18px);
+    font-weight: bold;
+    color: #8a8683;
+    margin: 0;
+    line-height: 1.5;
+  }
+
+  /* サイトを並べるグリッドコンテナ */
+  .site-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 24px;
+    max-width: 960px;
+    margin: 0 auto;
+  }
+
+  /* カード1つ分の枠 */
+  .site-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    background-color: #ffffff;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+    border-radius: 8px;
+    overflow: hidden;
+    text-decoration: none;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  /* カード全体を囲む枠線用レイヤー（通常は透明・ホバー時に表示） */
+  .site-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 2.5px solid transparent;
+    border-radius: 8px;
+    pointer-events: none;
+    transition: border-color 0.2s ease;
+  }
+
+  /* ホバー時のアニメーション */
+  .site-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+  }
+
+  .site-card:hover::after {
+    border-color: #3e9cc9;
+  }
+
+  /* リンク未設定カード */
+  .site-card.is-unlinked {
+    cursor: default;
+    opacity: 0.92;
+  }
+
+  /* サムネイルエリア（Webサイトのスクショ向けに16:10） */
+  .site-thumb {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    background-color: #eef3f6;
+    overflow: hidden;
+  }
+
+  .site-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top center;
+    display: block;
+  }
+
+  /* サムネイル未設定・読み込みエラー時の代替カード表示 */
+  .thumb-placeholder {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 16px;
+    box-sizing: border-box;
+    background: linear-gradient(135deg, #eef3f6 0%, #dce8f0 100%);
+    color: #2A7FA8;
+    text-align: center;
+  }
+
+  .thumb-placeholder-label {
+    font-size: 11px;
+    font-weight: bold;
+    letter-spacing: 0.12em;
+    padding: 2px 8px;
+    border: 1px solid rgba(42, 127, 168, 0.45);
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.7);
+  }
+
+  .thumb-placeholder-name {
+    font-size: 13px;
+    font-weight: bold;
+    line-height: 1.4;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .thumb-placeholder-domain {
+    font-size: 11px;
+    color: #5a7d91;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* テキスト情報エリア */
+  .site-body {
+    padding: 12px 16px 14px;
+    display: flex;
+    flex-direction: column;
+    flex-grow: 1;
+  }
+
+  /* カテゴリ名 */
+  .site-category {
+    font-size: 12px;
+    color: #2A7FA8;
+    margin-bottom: 4px;
+  }
+
+  /* ステータスバッジ（例：準備中・アーカイブなど） */
+  .badge-status {
+    display: inline-block;
+    align-self: flex-start;
+    background-color: #2A7FA8;
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: bold;
+    padding: 2px 8px;
+    border-radius: 4px;
+    margin-bottom: 6px;
+  }
+
+  /* サイト名 */
+  .site-name {
+    font-size: 16px;
+    font-weight: bold;
+    color: #2A7FA8;
+    line-height: 1.4;
+    margin: 0 0 6px 0;
+  }
+
+  /* 概要文 */
+  .site-desc {
+    font-size: 13px;
+    color: #555555;
+    line-height: 1.5;
+    margin: 0 0 12px 0;
+    flex-grow: 1;
+  }
+
+  /* 下部（ドメイン表示と外部リンクアイコン） */
+  .site-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-top: auto;
+    font-size: 12px;
+    color: #3e9cc9;
+    font-weight: 500;
+  }
+
+  .site-domain {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .site-link-icon {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    flex-shrink: 0;
+    font-weight: bold;
+  }
+
+  .site-link-icon svg {
+    width: 14px;
+    height: 14px;
+    fill: currentColor;
+  }
+</style>
+</head>
+<body>
+  <div class="text-wrap">
+    <p class="text">
+      ここではまかろんぽふぃんのWebサイト一覧をまとめて公開しているよ！<br>(リンクをクリックすると別ページに飛びます。)
+    </p>
+  </div>
+
+  <div id="site-list" class="site-grid">読み込み中...</div>
+
+<script>
+  // スプレッドシートの「ウェブに公開（CSV）」のURL（必要に応じて差し替え）
+  const CSV_URL = "https://docs.google.com/spreadsheets/d/e/YOUR_PUBLISHED_ID/pub?gid=0&single=true&output=csv";
+
+  // カンマ区切りや改行を含むCSVを正しく配列に変換する関数
+  function parseCSV(text) {
+    const rows = [];
+    let row = [];
+    let col = "";
+    let inQuotes = false;
+
+    for (let i = 0; i < text.length; i++) {
+      const char = text[i];
+      const nextChar = text[i + 1];
+
+      if (inQuotes) {
+        if (char === '"' && nextChar === '"') {
+          col += '"';
+          i++;
+        } else if (char === '"') {
+          inQuotes = false;
+        } else {
+          col += char;
+        }
+      } else {
+        if (char === '"') {
+          inQuotes = true;
+        } else if (char === ',') {
+          row.push(col);
+          col = "";
+        } else if (char === '\r' && nextChar === '\n') {
+          row.push(col);
+          rows.push(row);
+          row = [];
+          col = "";
+          i++;
+        } else if (char === '\n' || char === '\r') {
+          row.push(col);
+          rows.push(row);
+          row = [];
+          col = "";
+        } else {
+          col += char;
+        }
+      }
+    }
+    if (col !== "" || row.length > 0) {
+      row.push(col);
+      rows.push(row);
+    }
+    return rows;
+  }
+
+  function extractDomain(url) {
+    try {
+      const parsed = new URL(url);
+      return parsed.hostname;
+    } catch {
+      return url;
+    }
+  }
+
+  function isSafeUrl(url) {
+    try {
+      const parsed = new URL(url);
+      return parsed.protocol === "https:" || parsed.protocol === "http:";
+    } catch {
+      return false;
+    }
+  }
+
+  async function loadSites() {
+    const container = document.getElementById("site-list");
+    try {
+      const response = await fetch(CSV_URL);
+      if (!response.ok) throw new Error("データの取得に失敗しました");
+      const csvText = await response.text();
+      const rows = parseCSV(csvText);
+
+      // 列構成:
+      // A: 公開(TRUE) / B: サイト名 / C: 概要 / D: 画像URL / E: サイトURL / F: ステータス / G: カテゴリ
+      const sites = rows.slice(1).filter(row => {
+        const isPublished = (row[0] || "").trim().toUpperCase() === "TRUE";
+        const hasName = Boolean((row[1] || "").trim());
+        return isPublished && hasName;
+      });
+
+      container.innerHTML = "";
+
+      if (sites.length === 0) {
+        container.innerHTML = "<p>現在公開中のサイトはありません。</p>";
+        return;
+      }
+
+      sites.forEach(row => {
+        const name     = (row[1] || "").trim();
+        const desc     = (row[2] || "").trim();
+        const imageUrl = (row[3] || "").trim();
+        const siteUrl  = (row[4] || "").trim();
+        const status   = (row[5] || "").trim();
+        const category = (row[6] || "").trim();
+
+        const hasValidSiteUrl = isSafeUrl(siteUrl);
+
+        // サイトURLが設定されていればリンクカード、なければ通常のdivカードとして表示
+        const card = document.createElement(hasValidSiteUrl ? "a" : "div");
+        card.className = "site-card";
+        if (hasValidSiteUrl) {
+          card.href = siteUrl;
+          card.target = "_blank";
+          card.rel = "noopener noreferrer";
+        } else {
+          card.classList.add("is-unlinked");
+        }
+
+        // サムネイル（URLなし・エラー時は代替カード表示）
+        const thumb = document.createElement("div");
+        thumb.className = "site-thumb";
+
+        function renderPlaceholder() {
+          thumb.innerHTML = `
+            <div class="thumb-placeholder">
+              <span class="thumb-placeholder-label">NO IMAGE</span>
+              <span class="thumb-placeholder-name"></span>
+              <span class="thumb-placeholder-domain"></span>
+            </div>
+          `;
+          const nameEl = thumb.querySelector(".thumb-placeholder-name");
+          const domainEl = thumb.querySelector(".thumb-placeholder-domain");
+          if (nameEl) nameEl.textContent = name;
+          if (domainEl) domainEl.textContent = hasValidSiteUrl ? extractDomain(siteUrl) : "URL未設定";
+        }
+
+        if (isSafeUrl(imageUrl)) {
+          const img = document.createElement("img");
+          img.src = imageUrl;
+          img.alt = `${name}のサムネイル`;
+          img.loading = "lazy";
+          img.addEventListener("error", renderPlaceholder, { once: true });
+          thumb.appendChild(img);
+        } else {
+          renderPlaceholder();
+        }
+
+        // 本文
+        const body = document.createElement("div");
+        body.className = "site-body";
+
+        if (category) {
+          const catEl = document.createElement("div");
+          catEl.className = "site-category";
+          catEl.textContent = category;
+          body.appendChild(catEl);
+        }
+
+        if (status) {
+          const badgeEl = document.createElement("span");
+          badgeEl.className = "badge-status";
+          badgeEl.textContent = status;
+          body.appendChild(badgeEl);
+        }
+
+        const titleEl = document.createElement("h2");
+        titleEl.className = "site-name";
+        titleEl.textContent = name;
+        body.appendChild(titleEl);
+
+        if (desc) {
+          const descEl = document.createElement("p");
+          descEl.className = "site-desc";
+          descEl.textContent = desc;
+          body.appendChild(descEl);
+        }
+
+        // フッター
+        const footer = document.createElement("div");
+        footer.className = "site-footer";
+
+        const domainEl = document.createElement("span");
+        domainEl.className = "site-domain";
+        domainEl.textContent = hasValidSiteUrl ? extractDomain(siteUrl) : "リンク準備中";
+
+        const linkIcon = document.createElement("span");
+        linkIcon.className = "site-link-icon";
+        if (hasValidSiteUrl) {
+          linkIcon.innerHTML = `
+            <span>開く</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M14 3h7v7h-2V6.41l-9.29 9.3-1.42-1.42 9.3-9.29H14V3zm5 16V11h2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8v2H5v14h14z"></path>
+            </svg>
+          `;
+        } else {
+          linkIcon.textContent = "—";
+        }
+
+        footer.appendChild(domainEl);
+        footer.appendChild(linkIcon);
+        body.appendChild(footer);
+
+        card.appendChild(thumb);
+        card.appendChild(body);
+        container.appendChild(card);
+      });
+    } catch (error) {
+      container.innerHTML = "<p>サイト一覧の読み込みに失敗しました。CSVのURL設定を確認してください。</p>";
+      console.error(error);
+    }
+  }
+
+  loadSites();
+</script>
+</body>
+</html>
