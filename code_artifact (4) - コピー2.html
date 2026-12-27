@@ -1,0 +1,2771 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>オンライン・スタンプラリー＆記念フォト</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Zen Maru Gothic & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+    <!-- Canvas Confetti (クラッカー演出用) -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <!-- QRCode.js (外部APIに依存せずローカルでQRコードを描画) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+    <style>
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: 'Zen Maru Gothic', 'Inter', sans-serif;
+            background-color: #fdf8f0;
+            background-image: radial-gradient(#e5d5c0 1px, transparent 1px);
+            background-size: 20px 20px;
+            color: #4a3f35;
+        }
+
+        /* 紙の台紙のような質感とシャドウ */
+        .stamp-card {
+            background-color: var(--card-bg, #fffdf9);
+            background-image: var(--card-bg-image, none);
+            background-size: cover;
+            background-position: center;
+            box-shadow: 0 12px 30px -10px rgba(139, 94, 52, 0.15), 0 4px 10px -2px rgba(139, 94, 52, 0.05);
+            border: 2px solid var(--card-border, #f0e6d2);
+            position: relative;
+            transition: background-color 0.25s ease, border-color 0.25s ease;
+        }
+
+        /* 台紙の上部のマスキングテープ風装飾 */
+        .masking-tape {
+            position: absolute;
+            top: -14px;
+            left: 50%;
+            transform: translateX(-50%) rotate(-1.5deg);
+            width: 120px;
+            height: 28px;
+            background-color: rgba(251, 146, 60, 0.6);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.08);
+            border-left: 2px dotted rgba(255,255,255,0.6);
+            border-right: 2px dotted rgba(255,255,255,0.6);
+            z-index: 10;
+        }
+
+        /* 記念写真フレーム */
+        .photo-frame {
+            background-color: #ffffff;
+            border: 10px solid #ffffff;
+            box-shadow: 0 14px 28px -12px rgba(74, 63, 53, 0.24), 0 2px 6px rgba(74, 63, 53, 0.08);
+        }
+
+        /* 枠をはみ出した画像は必ず切り抜く（overflow: hidden） */
+        .photo-canvas {
+            position: relative;
+            aspect-ratio: 16 / 10;
+            overflow: hidden;
+            background: linear-gradient(
+                180deg,
+                var(--photo-sky-top, #bae6fd) 0%,
+                var(--photo-sky-bottom, #e0f2fe) 58%,
+                var(--photo-ground-light, #bbf7d0) 58%,
+                var(--photo-ground-main, #86efac) 100%
+            );
+            transition: background 0.25s ease;
+        }
+
+        .photo-canvas.has-custom-bg {
+            background: #e0f2fe;
+        }
+
+        .photo-custom-bg-img {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            pointer-events: none;
+            user-select: none;
+        }
+
+        /* 記念写真内のキャラクター */
+        .photo-char {
+            position: absolute;
+            transform: translate(-50%, -50%) scale(var(--char-scale, 1));
+            opacity: 0;
+            transition: opacity 0.85s cubic-bezier(0.22, 1, 0.36, 1), transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+            pointer-events: none;
+            user-select: none;
+            filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.16));
+        }
+
+        .photo-char.is-visible {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(var(--char-scale, 1));
+        }
+
+        .photo-char:not(.is-visible) {
+            transform: translate(-50%, -36%) scale(calc(var(--char-scale, 1) * 0.92));
+        }
+
+        /* エディット用プレビューのドラッグ可能キャラ */
+        .editable-char {
+            position: absolute;
+            transform: translate(-50%, -50%) scale(var(--char-scale, 1));
+            user-select: none;
+            touch-action: none;
+            filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.18));
+        }
+
+        .editable-char.is-unlocked {
+            cursor: grab;
+        }
+
+        .editable-char.is-dragging {
+            cursor: grabbing;
+            filter: drop-shadow(0 10px 16px rgba(0, 0, 0, 0.28));
+        }
+
+        .editable-char.is-locked {
+            cursor: not-allowed;
+        }
+
+        @keyframes charPopIn {
+            0% {
+                opacity: 0;
+                transform: translate(-50%, -28%) scale(calc(var(--char-scale, 1) * 0.85));
+            }
+            65% {
+                opacity: 1;
+                transform: translate(-50%, -53%) scale(calc(var(--char-scale, 1) * 1.06));
+            }
+            100% {
+                opacity: 1;
+                transform: translate(-50%, -50%) scale(var(--char-scale, 1));
+            }
+        }
+
+        .animate-char-fadein {
+            animation: charPopIn 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        /* スタンプの枠 */
+        .stamp-slot {
+            aspect-ratio: 1 / 1;
+            border: 2.5px dashed #d6c7b2;
+            background-color: #faf4ea;
+            transition: all 0.3s ease;
+        }
+
+        /* 押されたスタンプ（スマホでも必ず真円になるハンコ風デザイン） */
+        .hanko-stamp {
+            width: 82%;
+            aspect-ratio: 1 / 1;
+            max-width: 100%;
+            max-height: 100%;
+            flex-shrink: 0;
+            border-style: solid;
+            border-width: 3px;
+            border-radius: 9999px;
+            box-shadow: inset 0 0 0 2px currentColor, 0 2px 4px rgba(0,0,0,0.05);
+            opacity: 0.92;
+            position: relative;
+        }
+
+        /* 画像スタンプ表示 */
+        .custom-stamp-img {
+            width: 84%;
+            height: 84%;
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+            pointer-events: none;
+            user-select: none;
+            filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.14));
+            transform: rotate(var(--stamp-rot, -8deg));
+        }
+
+        /* スタンプ押印アニメーション（「ポン！」） */
+        @keyframes stampPop {
+            0% {
+                transform: scale(2.8) rotate(-25deg);
+                opacity: 0;
+            }
+            50% {
+                transform: scale(0.9) rotate(var(--stamp-rot, -8deg));
+                opacity: 1;
+            }
+            75% {
+                transform: scale(1.06) rotate(var(--stamp-rot, -8deg));
+            }
+            100% {
+                transform: scale(1) rotate(var(--stamp-rot, -8deg));
+                opacity: 0.92;
+            }
+        }
+
+        .animate-stamp-pop {
+            animation: stampPop 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        /* トースト通知アニメーション */
+        @keyframes toastSlideIn {
+            0% { transform: translate3d(0, -120%, 0); opacity: 0; }
+            100% { transform: translate3d(0, 0, 0); opacity: 1; }
+        }
+        @keyframes toastSlideOut {
+            0% { transform: translate3d(0, 0, 0); opacity: 1; }
+            100% { transform: translate3d(0, -120%, 0); opacity: 0; }
+        }
+        .toast-enter { animation: toastSlideIn 0.35s ease forwards; }
+        .toast-exit { animation: toastSlideOut 0.35s ease forwards; }
+
+        /* モーダルアニメーション */
+        @keyframes modalPop {
+            0% { transform: scale(0.8); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-modal-pop {
+            animation: modalPop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        /* QRコードコンテナのスタイル調整 */
+        #qrcode-container img, #qrcode-container canvas {
+            margin: 0 auto;
+            border-radius: 0.5rem;
+            border: 8px solid white;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center py-6 px-4 sm:py-10">
+
+    <!-- トースト通知エリア（画面上部中央固定・スマホでも切れない幅制御） -->
+    <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-2rem)] max-w-sm pointer-events-none hidden">
+        <div id="toast-box" class="w-full flex items-center gap-3 px-4 py-3 rounded-2xl shadow-lg border font-bold text-sm sm:text-base">
+            <span id="toast-icon" class="text-xl shrink-0"></span>
+            <span id="toast-message" class="leading-snug break-words min-w-0"></span>
+        </div>
+    </div>
+
+    <!-- メインコンテナ -->
+    <main class="w-full max-w-lg mx-auto space-y-6">
+
+        <!-- ヘッダー -->
+        <header class="text-center space-y-2">
+            <span class="inline-block bg-orange-100 text-orange-600 text-xs font-bold px-3 py-1 rounded-full tracking-wider">
+                EVENT STAMP RALLY
+            </span>
+            <h1 class="text-2xl sm:text-3xl font-black text-amber-900 tracking-tight">
+                まちあるきスタンプラリー
+            </h1>
+            <p id="header-guide-text" class="text-sm text-amber-800/80">
+                各スポットのQRコードを読み込んで、<br class="sm:hidden">スタンプを5つ集めよう！
+            </p>
+        </header>
+
+        <!-- URLにエディット用番号が入っているときだけ表示されるタブ切り替え -->
+        <nav id="edit-mode-tabs" class="hidden bg-[#fffdf9] border-2 border-amber-200/80 rounded-2xl p-1.5 shadow-sm">
+            <div class="grid grid-cols-2 gap-1.5">
+                <button id="tab-rally" type="button"
+                        class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-black bg-orange-500 text-white shadow-sm transition">
+                    🎫 スタンプラリー
+                </button>
+                <button id="tab-edit" type="button"
+                        class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-black text-amber-900 hover:bg-amber-100/70 transition">
+                    ✏️ エディット
+                </button>
+            </div>
+        </nav>
+
+        <!-- ============================= -->
+        <!-- スタンプラリー表示エリア -->
+        <!-- ============================= -->
+        <div id="rally-view" class="space-y-6">
+
+            <!-- 記念写真セクション（スタンプカードの上に配置） -->
+            <section id="photo-section" class="stamp-card rounded-3xl p-5 sm:p-6 space-y-4">
+                <div class="flex items-center justify-between gap-2">
+                    <div>
+                        <span class="inline-block bg-sky-100 text-sky-700 text-[11px] font-bold px-2.5 py-0.5 rounded-full mb-1">
+                            COMMEMORATIVE PHOTO
+                        </span>
+                        <h2 class="text-lg sm:text-xl font-black text-amber-900">
+                            みんなと記念写真
+                        </h2>
+                    </div>
+                    <span id="photo-char-count" class="text-xs font-bold bg-amber-100 text-amber-900 px-3 py-1.5 rounded-full shrink-0">
+                        0 / 5
+                    </span>
+                </div>
+
+                <div class="photo-frame rounded-2xl">
+                    <div id="photo-canvas" class="photo-canvas rounded-xl">
+                        <img id="photo-bg-custom-img" class="photo-custom-bg-img hidden" alt="" aria-hidden="true">
+
+                        <!-- 背景イラスト（丘・雲・草原） -->
+                        <svg id="photo-default-svg" viewBox="0 0 800 500" class="w-full h-full object-cover" aria-hidden="true">
+                            <circle cx="670" cy="95" r="44" fill="#fde047" opacity="0.85" />
+                            <g fill="#ffffff" opacity="0.85">
+                                <ellipse cx="160" cy="105" rx="54" ry="22" />
+                                <circle cx="140" cy="95" r="24" />
+                                <circle cx="176" cy="94" r="26" />
+                                <ellipse cx="430" cy="82" rx="46" ry="18" />
+                                <circle cx="416" cy="74" r="20" />
+                                <circle cx="445" cy="75" r="21" />
+                            </g>
+                            <path d="M0,295 Q160,215 340,285 T800,265 L800,320 L0,320 Z" fill="#a7f3d0" opacity="0.7" />
+                            <path d="M0,305 Q400,280 800,305 L800,500 L0,500 Z" fill="#86efac" />
+                            <ellipse cx="400" cy="395" rx="310" ry="48" fill="#fef9c3" opacity="0.45" />
+                        </svg>
+
+                        <!-- 取得済みスタンプに連動したキャラクターがここへフェードイン -->
+                        <div id="photo-characters-layer" class="absolute inset-0"></div>
+                    </div>
+                </div>
+
+                <div class="flex justify-end pt-1">
+                    <button id="btn-save-photo" type="button" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-gradient-to-r from-sky-500 to-cyan-500 hover:from-sky-600 hover:to-cyan-600 text-white font-bold text-xs sm:text-sm px-4 py-2.5 rounded-2xl shadow-sm active:scale-95 transition">
+                        <span>📸</span> 記念写真を保存
+                    </button>
+                </div>
+            </section>
+
+            <!-- スタンプカード本体（紙の台紙デザイン：記念写真の下に配置） -->
+            <section id="stamp-card-section" class="stamp-card rounded-3xl p-5 sm:p-7 pt-8 sm:pt-9">
+                <!-- マスキングテープ装飾 -->
+                <div class="masking-tape"></div>
+
+                <!-- 進捗状況バー -->
+                <div class="mb-6">
+                    <div class="flex justify-between items-end mb-2">
+                        <span class="text-sm font-bold text-amber-900">現在のスタンプ</span>
+                        <div class="text-amber-900 font-black">
+                            <span id="progress-count" class="text-2xl sm:text-3xl text-orange-500">0</span>
+                            <span class="text-sm sm:text-base text-amber-700/70">/ <span id="total-count">5</span> 個</span>
+                        </div>
+                    </div>
+                    <div class="w-full bg-amber-100 rounded-full h-3.5 overflow-hidden border border-amber-200/60">
+                        <div id="progress-bar" class="bg-gradient-to-r from-amber-400 to-orange-500 h-full rounded-full transition-all duration-500 ease-out" style="width: 0%;"></div>
+                    </div>
+                </div>
+
+                <!-- スタンプ台紙グリッド -->
+                <div id="stamp-grid" class="grid grid-cols-3 gap-3 sm:gap-4 mb-4">
+                    <!-- JSで動的にスタンプ枠を生成 -->
+                </div>
+
+                <!-- コンプリート済みバナー（満タン時に表示） -->
+                <div id="complete-banner" class="hidden mt-5 p-4 bg-gradient-to-r from-amber-50 via-orange-50 to-rose-50 border-2 border-orange-300 rounded-2xl text-center space-y-2.5">
+                    <p class="font-black text-orange-600 text-base sm:text-lg">
+                        🎉 コンプリート達成おめでとうございます！
+                    </p>
+                    <button id="btn-replay-confetti" type="button" class="inline-flex items-center justify-center gap-2 bg-gradient-to-r from-orange-500 to-rose-500 hover:from-orange-600 hover:to-rose-600 text-white font-bold text-sm px-5 py-2.5 rounded-full shadow-md active:scale-95 transition">
+                        🎊 クラッカーをもう一度鳴らす
+                    </button>
+                </div>
+            </section>
+
+            <!-- 主催者・テスト用ツールパネル -->
+            <section id="admin-panel-section" class="bg-[#fffdf9] border-2 border-amber-200/80 rounded-3xl p-5 sm:p-6 shadow-sm space-y-5">
+                <div class="flex items-center justify-between border-b border-amber-100 pb-3">
+                    <h2 class="font-bold text-amber-900 text-sm sm:text-base flex items-center gap-2">
+                        <span>🛠️</span> テスト用＆QRコード発行パネル
+                    </h2>
+                    <button id="btn-reset" type="button" class="text-xs font-bold text-rose-500 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 px-3 py-1.5 rounded-full transition">
+                        🔄 スタンプをリセット
+                    </button>
+                </div>
+
+                <p class="text-xs text-amber-800/75 leading-relaxed">
+                    実際のイベントでは各スポットに専用URL（<code class="bg-amber-100/80 px-1.5 py-0.5 rounded text-amber-900">?stamp=1</code> など）のQRコードを設置します。下のボタンから押印テストやQRコード表示・保存ができます。
+                </p>
+
+                <!-- 各スタンプの操作リスト -->
+                <div id="admin-stamp-list" class="space-y-2.5">
+                    <!-- JSで動的に生成 -->
+                </div>
+            </section>
+
+        </div>
+
+        <!-- ============================= -->
+        <!-- エディット表示エリア（?edit=番号 時のみタブ切替で表示） -->
+        <!-- ============================= -->
+        <div id="edit-view" class="hidden space-y-6">
+
+            <!-- 1. スプレッドシートURL・CSV読込＆JSONファイル作成 -->
+            <section class="bg-[#fffdf9] border-2 border-amber-200/80 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-amber-100 pb-3">
+                    <div>
+                        <span class="inline-block bg-orange-100 text-orange-600 text-[10px] font-black px-2.5 py-0.5 rounded-full mb-1">
+                            EDITOR MODE
+                        </span>
+                        <h2 class="font-black text-amber-900 text-base sm:text-lg">
+                            スプレッドシートURL・CSV読込＆JSON作成
+                        </h2>
+                    </div>
+                    <button id="btn-restore-default-format" type="button"
+                            class="text-xs font-bold bg-amber-100 hover:bg-amber-200 text-amber-900 px-3 py-1.5 rounded-full transition">
+                        初期デフォルトに戻す
+                    </button>
+                </div>
+
+                <p class="text-xs text-amber-800/80 leading-relaxed">
+                    Googleスプレッドシートの公開CSV URL（または共有URL）やCSVファイルから読み込めます。1〜2行目に背景画像（<code class="bg-amber-100 px-1 rounded">#photo_bg_img</code> / <code class="bg-amber-100 px-1 rounded">#card_bg_img</code>）、3行目に見出し、4行目以降に項目を記述してください。
+                </p>
+
+                <!-- スプレッドシートURL入力欄 -->
+                <div class="space-y-1.5 bg-amber-50/70 p-3 rounded-2xl border border-amber-200/70">
+                    <label for="edit-sheet-url" class="block text-xs font-bold text-amber-900">
+                        📊 GoogleスプレッドシートURL（またはCSV URL）
+                    </label>
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <input id="edit-sheet-url" type="url"
+                               class="flex-1 rounded-xl border border-amber-200 bg-white px-3 py-2 text-xs font-mono text-amber-950 focus:outline-none focus:ring-2 focus:ring-orange-400"
+                               placeholder="https://docs.google.com/spreadsheets/d/e/2PACX-.../pub?output=csv">
+                        <button id="btn-load-sheet-url" type="button"
+                                class="inline-flex items-center justify-center gap-1.5 bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs px-4 py-2 rounded-xl shadow-sm active:scale-95 transition shrink-0">
+                            <span>🌐</span> URLから読込
+                        </button>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap gap-2">
+                    <label for="edit-csv-file"
+                           class="flex-1 min-w-[140px] cursor-pointer inline-flex items-center justify-center gap-1.5 bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs sm:text-sm px-4 py-2.5 rounded-2xl shadow-sm active:scale-95 transition">
+                        <span>📄</span> CSVファイルを読む
+                    </label>
+                    <input id="edit-csv-file" type="file" accept=".csv,text/csv" class="hidden">
+
+                    <button id="btn-download-sample-csv" type="button"
+                            class="inline-flex items-center justify-center gap-1.5 bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-xs sm:text-sm px-3.5 py-2.5 rounded-2xl transition">
+                        <span>⬇️</span> サンプルCSV
+                    </button>
+                </div>
+
+                <div class="space-y-2">
+                    <label for="edit-csv-textarea" class="block text-xs font-bold text-amber-900">
+                        CSVテキスト（1〜2行目: 背景画像、3行目: 見出し、4行目〜: 項目）
+                    </label>
+                    <textarea id="edit-csv-textarea" rows="6"
+                              class="w-full rounded-2xl border border-amber-200 bg-white p-3 text-xs font-mono text-amber-950 focus:outline-none focus:ring-2 focus:ring-orange-400"
+                              placeholder="#photo_bg_img,https://example.com/photo-bg.jpg&#10;#card_bg_img,https://example.com/card-bg.jpg&#10;id,name,icon,stampImage,..."></textarea>
+                    <div class="flex flex-wrap gap-2 pt-1">
+                        <button id="btn-apply-csv-text" type="button"
+                                class="flex-1 bg-amber-800 hover:bg-amber-900 text-white font-bold text-xs sm:text-sm py-2.5 px-4 rounded-2xl transition active:scale-95">
+                            CSVテキストを反映
+                        </button>
+                        <button id="btn-export-json" type="button"
+                                class="flex-1 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-bold text-xs sm:text-sm py-2.5 px-4 rounded-2xl shadow-sm transition active:scale-95">
+                            💾 stamps.json を作成・保存
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. スタンプ総数＆記念写真アイコンの直接ドラッグ位置調整・拡大縮小・重ね順 -->
+            <section class="bg-[#fffdf9] border-2 border-amber-200/80 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-amber-100 pb-3">
+                    <div>
+                        <h2 class="font-black text-amber-900 text-base">
+                            🐾 スタンプ総数＆キャラ位置・サイズ・重ね順調整
+                        </h2>
+                        <p class="text-[11px] text-amber-800/75">
+                            現在のスタンプ総数: <strong id="edit-total-badge" class="text-orange-600">5</strong> 個 ／ 写真上のアイコンを直接ドラッグ（🔓時のみ移動・拡大縮小・重ね順変更可／枠外は切れます）
+                        </p>
+                    </div>
+                    <button id="btn-add-stamp-row" type="button"
+                            class="text-xs font-bold bg-orange-500 hover:bg-orange-600 text-white px-3 py-1.5 rounded-xl shadow-sm transition">
+                        ＋ スタンプを追加
+                    </button>
+                </div>
+
+                <!-- ライブプレビュー（アイコン直接ドラッグ＆はみ出しクリッピング確認エリア） -->
+                <div class="photo-frame rounded-2xl">
+                    <div id="edit-preview-canvas" class="photo-canvas rounded-xl">
+                        <img id="edit-preview-bg-img" class="photo-custom-bg-img hidden" alt="" aria-hidden="true">
+                        <svg id="edit-preview-default-svg" viewBox="0 0 800 500" class="w-full h-full object-cover" aria-hidden="true">
+                            <circle cx="670" cy="95" r="44" fill="#fde047" opacity="0.85" />
+                            <g fill="#ffffff" opacity="0.85">
+                                <ellipse cx="160" cy="105" rx="54" ry="22" />
+                                <circle cx="140" cy="95" r="24" />
+                                <circle cx="176" cy="94" r="26" />
+                                <ellipse cx="430" cy="82" rx="46" ry="18" />
+                                <circle cx="416" cy="74" r="20" />
+                                <circle cx="445" cy="75" r="21" />
+                            </g>
+                            <path d="M0,295 Q160,215 340,285 T800,265 L800,320 L0,320 Z" fill="#a7f3d0" opacity="0.7" />
+                            <path d="M0,305 Q400,280 800,305 L800,500 L0,500 Z" fill="#86efac" />
+                            <ellipse cx="400" cy="395" rx="310" ry="48" fill="#fef9c3" opacity="0.45" />
+                        </svg>
+                        <div id="edit-preview-chars-layer" class="absolute inset-0"></div>
+                    </div>
+                </div>
+
+                <!-- 各スタンプ＆キャラ設定リスト -->
+                <div id="edit-stamps-list" class="space-y-3">
+                    <!-- JSで動的生成 -->
+                </div>
+            </section>
+
+        </div>
+
+        <!-- フッター -->
+        <footer class="text-center text-xs text-amber-700/60 pb-6">
+            データはブラウザ内に自動保存されます
+        </footer>
+    </main>
+
+    <!-- 保存時：上書き／別名 選択モーダル -->
+    <div id="save-choice-modal" class="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl p-6 max-w-sm w-full text-center shadow-2xl border-2 border-amber-200 animate-modal-pop space-y-4">
+            <div class="text-3xl">💾</div>
+            <h3 id="save-choice-title" class="font-black text-lg text-amber-900">ファイルの保存方法を選択</h3>
+            <p class="text-xs text-amber-800/80 leading-relaxed">
+                同じファイル名がある場合は「上書き」で保存できます。別の名前で残したい場合はファイル名を変更して「別名で保存」を選んでください。
+            </p>
+
+            <div class="text-left space-y-1">
+                <label for="save-choice-filename" class="block text-[11px] font-bold text-amber-900">
+                    保存ファイル名
+                </label>
+                <input id="save-choice-filename" type="text"
+                       class="w-full rounded-xl border border-amber-300 bg-amber-50/40 px-3 py-2 text-xs font-mono text-amber-950 focus:outline-none focus:ring-2 focus:ring-orange-400">
+                <p id="save-choice-default-hint" class="text-[10px] text-amber-700/75 font-mono"></p>
+            </div>
+
+            <div class="space-y-2 pt-1">
+                <button id="save-choice-overwrite" type="button"
+                        class="w-full bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white font-bold text-sm py-2.5 rounded-xl shadow-sm transition">
+                    上書き保存（元の名前で保存）
+                </button>
+                <button id="save-choice-rename" type="button"
+                        class="w-full bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-bold text-sm py-2.5 rounded-xl shadow-sm transition">
+                    別名で保存（入力した名前で保存）
+                </button>
+                <button id="save-choice-cancel" type="button"
+                        class="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-xs py-2 rounded-xl transition">
+                    キャンセル
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- コンプリートお祝いモーダル -->
+    <div id="complete-modal" class="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl p-6 sm:p-8 max-w-sm w-full text-center shadow-2xl border-4 border-amber-300 animate-modal-pop relative overflow-hidden">
+            <div class="text-5xl sm:text-6xl mb-3">🏆</div>
+            <span class="inline-block bg-rose-100 text-rose-600 text-xs font-black px-3 py-1 rounded-full mb-2">
+                COMPLETE!
+            </span>
+            <h2 class="text-xl sm:text-2xl font-black text-amber-900 mb-2 leading-tight">
+                おめでとうございます！<br>スタンプラリー達成！
+            </h2>
+            <p id="complete-modal-desc" class="text-sm text-amber-800/80 mb-6">
+                全5個のスタンプをすべて集めました！<br>素敵な思い出になりましたか？
+            </p>
+            <div class="space-y-2.5">
+                <button id="modal-btn-confetti" type="button" class="w-full bg-gradient-to-r from-orange-500 to-rose-500 hover:from-orange-600 hover:to-rose-600 text-white font-bold py-3 rounded-2xl shadow-md active:scale-95 transition">
+                    🎊 クラッカーをもう一度鳴らす
+                </button>
+                <button id="modal-btn-close" type="button" class="w-full bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold py-2.5 rounded-2xl transition">
+                    記念写真＆スタンプカードを見る
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- QRコード表示モーダル -->
+    <div id="qr-modal" class="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl p-6 max-w-xs w-full text-center shadow-2xl animate-modal-pop space-y-4">
+            <h3 id="qr-modal-title" class="font-black text-lg text-amber-900">スタンプ1のQRコード</h3>
+            <div id="qrcode-container" class="flex justify-center items-center py-2"></div>
+            <p id="qr-modal-url" class="text-[11px] text-amber-700/80 bg-amber-50 p-2 rounded-xl break-all font-mono"></p>
+            <div class="space-y-2">
+                <button id="qr-modal-download" type="button" class="w-full bg-orange-500 hover:bg-orange-600 text-white font-bold text-sm py-2.5 rounded-xl shadow-sm transition">
+                    📥 QR画像を保存 (PNG)
+                </button>
+                <div class="flex gap-2">
+                    <button id="qr-modal-copy" type="button" class="flex-1 bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm py-2.5 rounded-xl transition">
+                        URLをコピー
+                    </button>
+                    <button id="qr-modal-close" type="button" class="flex-1 bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-sm py-2.5 rounded-xl transition">
+                        閉じる
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- リセット確認モーダル -->
+    <div id="reset-modal" class="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl p-6 max-w-xs w-full text-center shadow-2xl animate-modal-pop space-y-4">
+            <div class="text-4xl">⚠️</div>
+            <h3 class="font-black text-lg text-amber-900">スタンプをリセットしますか？</h3>
+            <p class="text-xs text-amber-800/80">
+                これまでに集めたスタンプの記録がすべて消去されます。この操作は元に戻せません。
+            </p>
+            <div class="flex gap-2 pt-2">
+                <button id="reset-modal-cancel" type="button" class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-sm py-2.5 rounded-xl transition">
+                    キャンセル
+                </button>
+                <button id="reset-modal-confirm" type="button" class="flex-1 bg-rose-500 hover:bg-rose-600 text-white font-bold text-sm py-2.5 rounded-xl transition">
+                    リセットする
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        if ('scrollRestoration' in history) {
+            history.scrollRestoration = 'manual';
+        }
+
+        // ==========================================
+        // エディット画面表示用の専用番号（URL例: ?edit=2026）
+        // ==========================================
+        const EDIT_ACCESS_CODE = '2026';
+
+        // ==========================================
+        // デフォルト設定（CSV・JSON未指定時は従来通りの見た目）
+        // ==========================================
+        const DEFAULT_BACKGROUND_CONFIG = {
+            photoBgImage: '',
+            cardBgImage: ''
+        };
+
+        const DEFAULT_STAMPS_CONFIG = [
+            {
+                id: '1',
+                name: 'カフェ広場',
+                icon: '☕',
+                stampImage: '',
+                color: '#e11d48',
+                rot: '-8deg',
+                label: '済',
+                charName: 'モカちゃん',
+                charEmoji: '🐻',
+                charImage: '',
+                charX: 18,
+                charY: 66,
+                charScale: 1,
+                charZ: 1,
+                locked: false
+            },
+            {
+                id: '2',
+                name: '中央公園',
+                icon: '🌳',
+                stampImage: '',
+                color: '#059669',
+                rot: '6deg',
+                label: '済',
+                charName: 'フォレスト君',
+                charEmoji: '🦊',
+                charImage: '',
+                charX: 34,
+                charY: 71,
+                charScale: 1,
+                charZ: 2,
+                locked: false
+            },
+            {
+                id: '3',
+                name: '図書館前',
+                icon: '📚',
+                stampImage: '',
+                color: '#2563eb',
+                rot: '-5deg',
+                label: '済',
+                charName: 'リコさん',
+                charEmoji: '🐰',
+                charImage: '',
+                charX: 50,
+                charY: 65,
+                charScale: 1.04,
+                charZ: 3,
+                locked: false
+            },
+            {
+                id: '4',
+                name: 'パン工房',
+                icon: '🥐',
+                stampImage: '',
+                color: '#d97706',
+                rot: '9deg',
+                label: '済',
+                charName: 'コロネくん',
+                charEmoji: '🐶',
+                charImage: '',
+                charX: 66,
+                charY: 71,
+                charScale: 1,
+                charZ: 4,
+                locked: false
+            },
+            {
+                id: '5',
+                name: '展望台',
+                icon: '🌟',
+                stampImage: '',
+                color: '#7c3aed',
+                rot: '-7deg',
+                label: '済',
+                charName: 'ステラちゃん',
+                charEmoji: '🐱',
+                charImage: '',
+                charX: 82,
+                charY: 66,
+                charScale: 1,
+                charZ: 5,
+                locked: false
+            }
+        ];
+
+        const STORAGE_KEY = 'online_stamp_rally_v1';
+        const CUSTOM_CONFIG_KEY = 'online_stamp_rally_custom_format_v7';
+        const MODAL_IDS = ['save-choice-modal', 'complete-modal', 'qr-modal', 'reset-modal'];
+
+        let stampsConfig = cloneDefaultConfig();
+        let bgConfig = { ...DEFAULT_BACKGROUND_CONFIG };
+        let savedSheetUrl = '';
+        let collectedStamps = {};
+        let isEditTabAllowed = false;
+        let activeTab = 'rally';
+        let toastTimer = null;
+        let toastHideTimer = null;
+        let currentQrUrl = '';
+        let currentQrStamp = null;
+        let sequenceTimers = [];
+        let activeDragState = null;
+        let pendingSaveAction = null;
+
+        function cloneDefaultConfig() {
+            return DEFAULT_STAMPS_CONFIG.map((item, idx) => ({
+                ...item,
+                stampImage: item.stampImage || '',
+                charZ: Number.isFinite(item.charZ) ? item.charZ : idx + 1
+            }));
+        }
+
+        function clearSequenceTimers() {
+            sequenceTimers.forEach((id) => clearTimeout(id));
+            sequenceTimers = [];
+        }
+
+        function sanitizeImageUrl(val) {
+            if (typeof val !== 'string') return '';
+            const trimmed = val.trim();
+            if (!trimmed) return '';
+            if (/^(https?:\/\/|data:image\/|blob:|\.\/|\/|[a-zA-Z0-9_-]+(\/[a-zA-Z0-9_.-]+)+\.(png|jpe?g|gif|webp|svg)(\?.*)?$)/i.test(trimmed)) {
+                return trimmed;
+            }
+            return '';
+        }
+
+        function escapeCssUrl(url) {
+            return String(url).replace(/"/g, '%22').replace(/'/g, '%27');
+        }
+
+        function normalizeStampItem(raw, idx) {
+            const scaleNum = parseFloat(raw?.charScale);
+            const zNum = parseInt(raw?.charZ ?? raw?.zIndex, 10);
+            return {
+                ...raw,
+                stampImage: sanitizeImageUrl(raw?.stampImage || raw?.stampImg || ''),
+                charScale: Number.isFinite(scaleNum) && scaleNum > 0 ? Math.min(2.5, Math.max(0.4, scaleNum)) : 1,
+                charZ: Number.isFinite(zNum) ? zNum : idx + 1,
+                locked: Boolean(raw?.locked)
+            };
+        }
+
+        // ==========================================
+        // GoogleスプレッドシートURL → CSV出力URL変換
+        // ==========================================
+        function resolveSpreadsheetCsvUrl(rawUrl) {
+            const trimmed = String(rawUrl || '').trim();
+            if (!trimmed) return '';
+
+            let parsed;
+            try {
+                parsed = new URL(trimmed);
+            } catch (e) {
+                return '';
+            }
+
+            if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+                return '';
+            }
+
+            // ウェブ公開（単一タブCSVなど）の /d/e/.../pub 形式はそのまま利用
+            if (/\/spreadsheets\/d\/e\/[a-zA-Z0-9-_]+\/pub/.test(parsed.pathname)) {
+                if (!parsed.searchParams.has('output')) {
+                    parsed.searchParams.set('output', 'csv');
+                }
+                return parsed.toString();
+            }
+
+            // 通常の編集・閲覧URL（/spreadsheets/d/<ID>/edit）からCSV出力URLを生成
+            const sheetMatch = parsed.pathname.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+            if (sheetMatch && sheetMatch[1] && sheetMatch[1] !== 'e') {
+                const spreadsheetId = sheetMatch[1];
+                let gid = parsed.searchParams.get('gid') || '';
+                if (!gid && parsed.hash) {
+                    const hashMatch = parsed.hash.match(/gid=([0-9]+)/);
+                    if (hashMatch && hashMatch[1]) {
+                        gid = hashMatch[1];
+                    }
+                }
+                const exportUrl = new URL(`https://docs.google.com/spreadsheets/d/${spreadsheetId}/export`);
+                exportUrl.searchParams.set('format', 'csv');
+                if (gid) {
+                    exportUrl.searchParams.set('gid', gid);
+                }
+                return exportUrl.toString();
+            }
+
+            return parsed.toString();
+        }
+
+        async function loadCsvFromSpreadsheetUrl(rawUrl) {
+            const csvFetchUrl = resolveSpreadsheetCsvUrl(rawUrl);
+            if (!csvFetchUrl) {
+                showToast('error', '有効なURLを入力してください。');
+                return;
+            }
+
+            savedSheetUrl = String(rawUrl || '').trim();
+            saveFormatState();
+
+            try {
+                showToast('warning', 'スプレッドシートからCSVを読み込んでいます...');
+                const res = await fetch(csvFetchUrl, { cache: 'no-store' });
+                if (!res.ok) {
+                    showToast('error', `CSVを取得できませんでした（HTTP ${res.status}）。共有設定を確認してください。`);
+                    return;
+                }
+                const text = await res.text();
+                if (!text || /<!doctype html>|<html[\s>]/i.test(text.slice(0, 300))) {
+                    showToast('error', 'HTMLページが返されました。スプレッドシートを公開または「閲覧可」にしてください。');
+                    return;
+                }
+                applyCsvString(text);
+            } catch (e) {
+                showToast('error', 'スプレッドシートの読み込みに失敗しました。ローカル（file://）で開いている場合はサーバー経由でお試しください。');
+            }
+        }
+
+        // ==========================================
+        // 保存ダイアログ（上書き / 別名）
+        // ==========================================
+        function suggestAliasName(defaultFilename) {
+            const dotIdx = defaultFilename.lastIndexOf('.');
+            if (dotIdx > 0) {
+                const base = defaultFilename.slice(0, dotIdx);
+                const ext = defaultFilename.slice(dotIdx);
+                return `${base}_copy${ext}`;
+            }
+            return `${defaultFilename}_copy`;
+        }
+
+        function sanitizeDownloadFilename(inputName, fallbackName) {
+            const cleaned = String(inputName || '')
+                .replace(/[\\/:*?"<>|]/g, '_')
+                .trim();
+            if (!cleaned) return fallbackName;
+
+            const fbDot = fallbackName.lastIndexOf('.');
+            if (fbDot > 0) {
+                const expectedExt = fallbackName.slice(fbDot).toLowerCase();
+                if (!cleaned.toLowerCase().endsWith(expectedExt)) {
+                    return `${cleaned}${expectedExt}`;
+                }
+            }
+            return cleaned;
+        }
+
+        function triggerBlobOrDataUrlDownload(payload, filename) {
+            const link = document.createElement('a');
+            let revokeUrl = '';
+
+            if (payload && typeof payload === 'object' && payload.blob instanceof Blob) {
+                revokeUrl = URL.createObjectURL(payload.blob);
+                link.href = revokeUrl;
+            } else if (typeof payload === 'string') {
+                link.href = payload;
+            } else {
+                return false;
+            }
+
+            link.download = filename;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+
+            if (revokeUrl) {
+                setTimeout(() => URL.revokeObjectURL(revokeUrl), 500);
+            }
+            return true;
+        }
+
+        function openSaveChoiceModal({ title, defaultFilename, onExecute }) {
+            pendingSaveAction = {
+                defaultFilename,
+                onExecute
+            };
+
+            const titleEl = document.getElementById('save-choice-title');
+            const inputEl = document.getElementById('save-choice-filename');
+            const hintEl = document.getElementById('save-choice-default-hint');
+
+            if (titleEl) titleEl.textContent = title || 'ファイルの保存方法を選択';
+            if (inputEl) inputEl.value = suggestAliasName(defaultFilename);
+            if (hintEl) hintEl.textContent = `元のファイル名: ${defaultFilename}`;
+
+            openModal('save-choice-modal');
+            setTimeout(() => {
+                inputEl?.focus();
+            }, 50);
+        }
+
+        function completeSaveChoice(mode) {
+            const action = pendingSaveAction;
+            pendingSaveAction = null;
+            closeModal('save-choice-modal');
+            if (!action || typeof action.onExecute !== 'function') return;
+
+            const inputEl = document.getElementById('save-choice-filename');
+            const chosenName = mode === 'overwrite'
+                ? action.defaultFilename
+                : sanitizeDownloadFilename(inputEl?.value, action.defaultFilename);
+
+            action.onExecute(chosenName, mode);
+        }
+
+        // ==========================================
+        // 初期化処理（URL番号判定・外部JSON読込・ローカル記録読込）
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', async () => {
+            checkEditAccessFromUrl();
+            loadStoredFormat();
+            await tryLoadRemoteJsonFormat();
+            loadStamps();
+            applyBackgroundsToDom();
+            updateConfigTexts();
+            renderStampCard();
+            renderPhotoStage();
+            renderAdminPanel();
+            if (isEditTabAllowed) {
+                syncEditTextareaFromState();
+                renderEditStampsList();
+                renderEditPreviewStage();
+            }
+            setupEventListeners();
+            setupGlobalPointerDragListeners();
+            checkUrlParameter();
+        });
+
+        function checkEditAccessFromUrl() {
+            const params = new URLSearchParams(window.location.search);
+            const editParam = params.get('edit');
+            isEditTabAllowed = Boolean(editParam && editParam === EDIT_ACCESS_CODE);
+
+            const tabsNav = document.getElementById('edit-mode-tabs');
+            if (isEditTabAllowed && tabsNav) {
+                tabsNav.classList.remove('hidden');
+            } else if (tabsNav) {
+                tabsNav.classList.add('hidden');
+            }
+        }
+
+        function switchMainTab(tabName) {
+            if (!isEditTabAllowed && tabName === 'edit') return;
+            activeTab = tabName === 'edit' ? 'edit' : 'rally';
+
+            const rallyView = document.getElementById('rally-view');
+            const editView = document.getElementById('edit-view');
+            const tabRally = document.getElementById('tab-rally');
+            const tabEdit = document.getElementById('tab-edit');
+
+            if (activeTab === 'edit') {
+                rallyView?.classList.add('hidden');
+                editView?.classList.remove('hidden');
+                if (tabEdit) {
+                    tabEdit.className = 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-black bg-orange-500 text-white shadow-sm transition';
+                }
+                if (tabRally) {
+                    tabRally.className = 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-black text-amber-900 hover:bg-amber-100/70 transition';
+                }
+                syncEditTextareaFromState();
+                renderEditStampsList();
+                renderEditPreviewStage();
+            } else {
+                editView?.classList.add('hidden');
+                rallyView?.classList.remove('hidden');
+                if (tabRally) {
+                    tabRally.className = 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-black bg-orange-500 text-white shadow-sm transition';
+                }
+                if (tabEdit) {
+                    tabEdit.className = 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-black text-amber-900 hover:bg-amber-100/70 transition';
+                }
+                applyBackgroundsToDom();
+                updateConfigTexts();
+                renderStampCard();
+                renderPhotoStage();
+                renderAdminPanel();
+            }
+        }
+
+        function loadStoredFormat() {
+            try {
+                const raw = localStorage.getItem(CUSTOM_CONFIG_KEY);
+                if (!raw) {
+                    stampsConfig = cloneDefaultConfig();
+                    bgConfig = { ...DEFAULT_BACKGROUND_CONFIG };
+                    savedSheetUrl = '';
+                    return;
+                }
+                const parsed = JSON.parse(raw);
+                savedSheetUrl = typeof parsed?.sheetUrl === 'string' ? parsed.sheetUrl : '';
+                if (parsed && Array.isArray(parsed.stamps) && parsed.stamps.length > 0) {
+                    stampsConfig = parsed.stamps.map((s, idx) => normalizeStampItem(s, idx));
+                    bgConfig = {
+                        photoBgImage: sanitizeImageUrl(parsed.backgrounds?.photoBgImage || ''),
+                        cardBgImage: sanitizeImageUrl(parsed.backgrounds?.cardBgImage || '')
+                    };
+                } else {
+                    stampsConfig = cloneDefaultConfig();
+                    bgConfig = { ...DEFAULT_BACKGROUND_CONFIG };
+                }
+            } catch (e) {
+                stampsConfig = cloneDefaultConfig();
+                bgConfig = { ...DEFAULT_BACKGROUND_CONFIG };
+                savedSheetUrl = '';
+            }
+        }
+
+        async function tryLoadRemoteJsonFormat() {
+            if (window.location.protocol === 'file:') return;
+            try {
+                const res = await fetch('./stamps.json', { cache: 'no-store' });
+                if (!res.ok) return;
+                const data = await res.json();
+                if (data && Array.isArray(data.stamps) && data.stamps.length > 0) {
+                    stampsConfig = data.stamps.map((s, idx) => normalizeStampItem(s, idx));
+                    bgConfig = {
+                        photoBgImage: sanitizeImageUrl(data.backgrounds?.photoBgImage || ''),
+                        cardBgImage: sanitizeImageUrl(data.backgrounds?.cardBgImage || '')
+                    };
+                }
+            } catch (e) {
+                // stamps.json 未配置時はローカルまたはデフォルト設定を使用
+            }
+        }
+
+        function saveFormatState() {
+            try {
+                localStorage.setItem(CUSTOM_CONFIG_KEY, JSON.stringify({
+                    sheetUrl: savedSheetUrl,
+                    backgrounds: bgConfig,
+                    stamps: stampsConfig
+                }));
+            } catch (e) {
+                console.error('フォーマット設定の保存に失敗しました:', e);
+            }
+        }
+
+        function applyBackgroundsToDom() {
+            const root = document.documentElement;
+            const photoImg = document.getElementById('photo-bg-custom-img');
+            const photoSvg = document.getElementById('photo-default-svg');
+            const photoCanvas = document.getElementById('photo-canvas');
+
+            const editImg = document.getElementById('edit-preview-bg-img');
+            const editSvg = document.getElementById('edit-preview-default-svg');
+            const editCanvas = document.getElementById('edit-preview-canvas');
+
+            if (bgConfig.photoBgImage) {
+                if (photoImg) {
+                    photoImg.src = bgConfig.photoBgImage;
+                    photoImg.classList.remove('hidden');
+                }
+                photoSvg?.classList.add('hidden');
+                photoCanvas?.classList.add('has-custom-bg');
+
+                if (editImg) {
+                    editImg.src = bgConfig.photoBgImage;
+                    editImg.classList.remove('hidden');
+                }
+                editSvg?.classList.add('hidden');
+                editCanvas?.classList.add('has-custom-bg');
+            } else {
+                if (photoImg) {
+                    photoImg.removeAttribute('src');
+                    photoImg.classList.add('hidden');
+                }
+                photoSvg?.classList.remove('hidden');
+                photoCanvas?.classList.remove('has-custom-bg');
+
+                if (editImg) {
+                    editImg.removeAttribute('src');
+                    editImg.classList.add('hidden');
+                }
+                editSvg?.classList.remove('hidden');
+                editCanvas?.classList.remove('has-custom-bg');
+            }
+
+            if (bgConfig.cardBgImage) {
+                root.style.setProperty('--card-bg-image', `url("${escapeCssUrl(bgConfig.cardBgImage)}")`);
+            } else {
+                root.style.setProperty('--card-bg-image', 'none');
+            }
+        }
+
+        function updateConfigTexts() {
+            const totalCountEl = document.getElementById('total-count');
+            const photoCountEl = document.getElementById('photo-char-count');
+            const completeDesc = document.getElementById('complete-modal-desc');
+            const guideText = document.getElementById('header-guide-text');
+            const editTotalBadge = document.getElementById('edit-total-badge');
+
+            if (totalCountEl) totalCountEl.textContent = String(stampsConfig.length);
+            if (editTotalBadge) editTotalBadge.textContent = String(stampsConfig.length);
+            if (photoCountEl) {
+                const collectedNum = Object.keys(collectedStamps).length;
+                photoCountEl.textContent = `${collectedNum} / ${stampsConfig.length}`;
+            }
+            if (completeDesc) {
+                completeDesc.innerHTML = `全${stampsConfig.length}個のスタンプをすべて集めました！<br>素敵な思い出になりましたか？`;
+            }
+            if (guideText) {
+                guideText.innerHTML = `各スポットのQRコードを読み込んで、<br class="sm:hidden">スタンプを${stampsConfig.length}つ集めよう！`;
+            }
+        }
+
+        // ==========================================
+        // CSVパーサー＆背景画像・スタンプ画像・キャラ・スタンプ変換
+        // ==========================================
+        function parseCsvText(csvText) {
+            const cleaned = csvText.replace(/^\uFEFF/, '');
+            const rows = [];
+            let currentRow = [];
+            let currentCell = '';
+            let inQuotes = false;
+
+            for (let i = 0; i < cleaned.length; i++) {
+                const ch = cleaned[i];
+                const next = cleaned[i + 1];
+
+                if (inQuotes) {
+                    if (ch === '"' && next === '"') {
+                        currentCell += '"';
+                        i++;
+                    } else if (ch === '"') {
+                        inQuotes = false;
+                    } else {
+                        currentCell += ch;
+                    }
+                } else {
+                    if (ch === '"') {
+                        inQuotes = true;
+                    } else if (ch === ',') {
+                        currentRow.push(currentCell.trim());
+                        currentCell = '';
+                    } else if (ch === '\r' && next === '\n') {
+                        currentRow.push(currentCell.trim());
+                        rows.push(currentRow);
+                        currentRow = [];
+                        currentCell = '';
+                        i++;
+                    } else if (ch === '\n' || ch === '\r') {
+                        currentRow.push(currentCell.trim());
+                        rows.push(currentRow);
+                        currentRow = [];
+                        currentCell = '';
+                    } else {
+                        currentCell += ch;
+                    }
+                }
+            }
+
+            if (currentCell.length > 0 || currentRow.length > 0) {
+                currentRow.push(currentCell.trim());
+                rows.push(currentRow);
+            }
+
+            return rows.filter((r) => r.some((cell) => cell !== ''));
+        }
+
+        function parseCsvWithImagesAndStamps(csvText) {
+            const allRows = parseCsvText(csvText);
+            if (allRows.length === 0) {
+                return { stamps: [], backgrounds: { ...DEFAULT_BACKGROUND_CONFIG } };
+            }
+
+            const nextBg = { ...DEFAULT_BACKGROUND_CONFIG };
+            const normalRows = [];
+
+            allRows.forEach((row) => {
+                const first = String(row[0] || '').trim().toLowerCase();
+                if (first === '#photo_bg_img' || first === 'photo_bg_img') {
+                    nextBg.photoBgImage = sanitizeImageUrl(row[1] || '');
+                } else if (first === '#card_bg_img' || first === 'card_bg_img') {
+                    nextBg.cardBgImage = sanitizeImageUrl(row[1] || '');
+                } else if (first.startsWith('#')) {
+                    // その他のコメント行は無視
+                } else {
+                    normalRows.push(row);
+                }
+            });
+
+            if (normalRows.length === 0) {
+                return { stamps: [], backgrounds: nextBg };
+            }
+
+            const firstCellsLower = normalRows[0].map((c) => c.toLowerCase().replace(/\s+/g, ''));
+            const hasHeader =
+                firstCellsLower.includes('id') ||
+                firstCellsLower.includes('name') ||
+                firstCellsLower.includes('stampimage') ||
+                firstCellsLower.includes('charname') ||
+                firstCellsLower.includes('photobgimage') ||
+                firstCellsLower.includes('cardbgimage');
+
+            const headers = hasHeader
+                ? firstCellsLower
+                : [
+                    'id', 'name', 'icon', 'stampimage', 'color', 'rot', 'label',
+                    'charname', 'charemoji', 'charimage', 'charx', 'chary', 'charscale', 'charz',
+                    'photobgimage', 'cardbgimage'
+                ];
+
+            const dataRows = hasHeader ? normalRows.slice(1) : normalRows;
+            const palette = ['#e11d48', '#059669', '#2563eb', '#d97706', '#7c3aed', '#0891b2', '#db2777'];
+            const defaultEmojis = ['🐻', '🦊', '🐰', '🐶', '🐱', '🐼', '🐨'];
+
+            const stamps = [];
+
+            dataRows.forEach((cells, idx) => {
+                const record = {};
+                headers.forEach((h, colIdx) => {
+                    record[h] = cells[colIdx] !== undefined ? cells[colIdx] : '';
+                });
+
+                if (idx === 0) {
+                    if (record.photobgimage) nextBg.photoBgImage = sanitizeImageUrl(record.photobgimage);
+                    if (record.cardbgimage) nextBg.cardBgImage = sanitizeImageUrl(record.cardbgimage);
+                }
+
+                const fallback = DEFAULT_STAMPS_CONFIG[idx % DEFAULT_STAMPS_CONFIG.length];
+                const id = String(record.id || idx + 1).trim();
+                if (!id) return;
+
+                const name = record.name || `スポット${idx + 1}`;
+                const icon = record.icon || fallback.icon;
+                const stampImage = sanitizeImageUrl(record.stampimage || record.stampimg || '');
+                const color = record.color || palette[idx % palette.length];
+                const rot = record.rot || fallback.rot;
+                const label = record.label || '済';
+
+                const charName = record.charname || `${name}キャラ`;
+                const charEmoji = record.charemoji || defaultEmojis[idx % defaultEmojis.length];
+                const charImage = sanitizeImageUrl(record.charimage || '');
+
+                const parsedX = parseFloat(record.charx);
+                const parsedY = parseFloat(record.chary);
+                const parsedScale = parseFloat(record.charscale);
+                const parsedZ = parseInt(record.charz ?? record.zindex, 10);
+
+                const autoX = dataRows.length === 1
+                    ? 50
+                    : Math.round(16 + (idx * 68) / Math.max(1, dataRows.length - 1));
+                const autoY = idx % 2 === 0 ? 66 : 71;
+
+                const charX = Number.isFinite(parsedX) ? Math.min(125, Math.max(-25, parsedX)) : autoX;
+                const charY = Number.isFinite(parsedY) ? Math.min(125, Math.max(-25, parsedY)) : autoY;
+                const charScale = Number.isFinite(parsedScale) && parsedScale > 0 ? Math.min(2.5, Math.max(0.4, parsedScale)) : 1;
+                const charZ = Number.isFinite(parsedZ) ? parsedZ : idx + 1;
+
+                stamps.push({
+                    id,
+                    name,
+                    icon,
+                    stampImage,
+                    color,
+                    rot,
+                    label,
+                    charName,
+                    charEmoji,
+                    charImage,
+                    charX,
+                    charY,
+                    charScale,
+                    charZ,
+                    locked: false
+                });
+            });
+
+            return { stamps, backgrounds: nextBg };
+        }
+
+        function buildCsvFromCurrentState() {
+            const metaLine1 = `#photo_bg_img,${bgConfig.photoBgImage || ''}`;
+            const metaLine2 = `#card_bg_img,${bgConfig.cardBgImage || ''}`;
+            const header = ['id', 'name', 'icon', 'stampImage', 'color', 'rot', 'label', 'charName', 'charEmoji', 'charImage', 'charX', 'charY', 'charScale', 'charZ'];
+            const bodyLines = stampsConfig.map((s, idx) => [
+                s.id, s.name, s.icon, s.stampImage || '', s.color, s.rot, s.label,
+                s.charName, s.charEmoji, s.charImage || '', s.charX, s.charY, Number(s.charScale || 1).toFixed(2), Number.isFinite(Number(s.charZ)) ? Number(s.charZ) : idx + 1
+            ].map((cell) => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(','));
+
+            return [metaLine1, metaLine2, header.join(','), ...bodyLines].join('\n');
+        }
+
+        function syncEditTextareaFromState() {
+            const csvTextarea = document.getElementById('edit-csv-textarea');
+            const sheetInput = document.getElementById('edit-sheet-url');
+            if (csvTextarea) {
+                csvTextarea.value = buildCsvFromCurrentState();
+            }
+            if (sheetInput && savedSheetUrl && document.activeElement !== sheetInput) {
+                sheetInput.value = savedSheetUrl;
+            }
+            updateConfigTexts();
+        }
+
+        function applyCsvString(csvText) {
+            const parsed = parseCsvWithImagesAndStamps(csvText);
+            if (!parsed.stamps || parsed.stamps.length === 0) {
+                showToast('error', 'CSVから有効なスタンプ行を読み込めませんでした。');
+                return false;
+            }
+
+            stampsConfig = parsed.stamps;
+            bgConfig = { ...parsed.backgrounds };
+            saveFormatState();
+
+            collectedStamps = sanitizeStampsData(collectedStamps);
+            saveStamps();
+
+            applyBackgroundsToDom();
+            updateConfigTexts();
+            renderStampCard();
+            renderPhotoStage();
+            renderAdminPanel();
+            syncEditTextareaFromState();
+            renderEditStampsList();
+            renderEditPreviewStage();
+            showToast('success', `CSVを反映しました（全${stampsConfig.length}スポット）`);
+            return true;
+        }
+
+        function exportStampsJsonFile() {
+            const payload = {
+                version: 7,
+                updatedAt: new Date().toISOString(),
+                sheetUrl: savedSheetUrl,
+                backgrounds: bgConfig,
+                stamps: stampsConfig
+            };
+            const jsonText = JSON.stringify(payload, null, 2);
+            const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8;' });
+
+            openSaveChoiceModal({
+                title: 'stamps.json の保存方法を選択',
+                defaultFilename: 'stamps.json',
+                onExecute: (filename, mode) => {
+                    triggerBlobOrDataUrlDownload({ blob }, filename);
+                    showToast('success', `${filename} を${mode === 'overwrite' ? '上書き' : '別名'}保存しました！`);
+                }
+            });
+        }
+
+        function downloadSampleCsv() {
+            const sampleText = buildCsvFromCurrentState();
+            const blob = new Blob(['\uFEFF' + sampleText.replace(/\n/g, '\r\n')], { type: 'text/csv;charset=utf-8;' });
+            openSaveChoiceModal({
+                title: 'サンプルCSVの保存方法を選択',
+                defaultFilename: 'stamp_rally_format.csv',
+                onExecute: (filename, mode) => {
+                    triggerBlobOrDataUrlDownload({ blob }, filename);
+                    showToast('success', `${filename} を${mode === 'overwrite' ? '上書き' : '別名'}保存しました！`);
+                }
+            });
+        }
+
+        // ==========================================
+        // エディット画面：アイコン直接ドラッグ移動・拡大縮小・重ね順＆鍵ロック
+        // ==========================================
+        function renderEditPreviewStage() {
+            const layer = document.getElementById('edit-preview-chars-layer');
+            if (!layer) return;
+            layer.innerHTML = '';
+
+            stampsConfig.forEach((item, index) => {
+                const isLocked = Boolean(item.locked);
+                const zVal = Number.isFinite(Number(item.charZ)) ? Number(item.charZ) : index + 1;
+                const charEl = document.createElement('div');
+                charEl.className = `editable-char ${isLocked ? 'is-locked' : 'is-unlocked'}`;
+                charEl.dataset.dragIndex = String(index);
+                charEl.style.left = `${item.charX}%`;
+                charEl.style.top = `${item.charY}%`;
+                charEl.style.zIndex = String(zVal);
+                charEl.style.setProperty('--char-scale', String(item.charScale));
+
+                const safeColor = /^#[0-9a-fA-F]{3,8}$/.test(item.color) ? item.color : '#e11d48';
+                const lockBadge = isLocked ? ' 🔒' : '';
+
+                charEl.innerHTML = `
+                    <div class="flex flex-col items-center">
+                        <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white/95 border-2 flex items-center justify-center shadow-md"
+                             style="border-color: ${safeColor};">
+                            <span class="text-2xl sm:text-3xl leading-none">${escapeHtml(item.charEmoji || item.icon)}</span>
+                        </div>
+                        <span class="mt-1 text-[10px] font-black ${isLocked ? 'bg-slate-800/80' : 'bg-amber-950/75'} text-white px-1.5 py-0.5 rounded-full whitespace-nowrap">
+                            #${escapeHtml(item.id)} ${escapeHtml(item.charName)} (z:${zVal})${lockBadge}
+                        </span>
+                    </div>
+                `;
+                layer.appendChild(charEl);
+            });
+        }
+
+        function renderEditStampsList() {
+            const list = document.getElementById('edit-stamps-list');
+            if (!list) return;
+            const fragment = document.createDocumentFragment();
+
+            stampsConfig.forEach((item, index) => {
+                const isLocked = Boolean(item.locked);
+                const scaleVal = Number(item.charScale || 1);
+                const zVal = Number.isFinite(Number(item.charZ)) ? Number(item.charZ) : index + 1;
+                const card = document.createElement('div');
+                card.className = 'p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200/80 space-y-2.5';
+                card.dataset.index = String(index);
+
+                card.innerHTML = `
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 font-black text-xs sm:text-sm text-amber-900 min-w-0">
+                            <span class="bg-amber-200/80 text-amber-950 px-2 py-0.5 rounded-lg shrink-0">No.${escapeHtml(item.id)}</span>
+                            <span class="truncate">${escapeHtml(item.icon)} ${escapeHtml(item.name)}</span>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" data-edit-action="toggle-lock" data-index="${index}"
+                                    title="${isLocked ? '鍵を解除して移動・拡大縮小・重ね順変更を可能にする' : '鍵をかけて位置・サイズ・重ね順を固定する'}"
+                                    class="text-xs font-bold px-2.5 py-1 rounded-lg border transition ${isLocked ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-amber-900 border-amber-200 hover:bg-amber-100'}">
+                                ${isLocked ? '🔒 ロック中' : '🔓 可動'}
+                            </button>
+                            <button type="button" data-edit-action="remove" data-index="${index}"
+                                    class="text-xs font-bold text-rose-600 hover:bg-rose-100 bg-rose-50 px-2.5 py-1 rounded-lg transition ${stampsConfig.length <= 1 ? 'opacity-40 pointer-events-none' : ''}">
+                                削除
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-amber-800/85 bg-white/80 px-3 py-2 rounded-xl border border-amber-100">
+                        <span>キャラ: <strong class="text-amber-950">${escapeHtml(item.charName)}</strong>${item.stampImage ? ' ・ <span class="text-emerald-700 font-bold">画像スタンプ設定済</span>' : ''}</span>
+                        <span class="font-mono">
+                            X: <strong data-coord-x="${index}">${Math.round(item.charX)}%</strong> /
+                            Y: <strong data-coord-y="${index}">${Math.round(item.charY)}%</strong>
+                        </span>
+                    </div>
+
+                    <div class="pt-0.5 text-xs">
+                        <div class="flex justify-between text-[11px] font-bold text-amber-900 mb-1">
+                            <span>拡大縮小（サイズ）</span>
+                            <span data-scale-label="${index}" class="font-mono">${scaleVal.toFixed(2)}x</span>
+                        </div>
+                        <input type="range" min="0.5" max="2.0" step="0.05"
+                               data-scale-index="${index}" value="${scaleVal.toFixed(2)}"
+                               ${isLocked ? 'disabled' : ''}
+                               class="w-full accent-orange-500 ${isLocked ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'}">
+                    </div>
+
+                    <div class="flex items-center justify-between gap-2 pt-1 border-t border-amber-200/60 text-xs">
+                        <span class="text-[11px] font-bold text-amber-900">
+                            重ね順: <span data-z-label="${index}" class="font-mono bg-white px-2 py-0.5 rounded border border-amber-200">${zVal}</span>
+                        </span>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" data-edit-action="z-down" data-index="${index}"
+                                    ${isLocked ? 'disabled' : ''}
+                                    class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white border border-amber-200 text-amber-900 hover:bg-amber-100 transition ${isLocked ? 'opacity-40 cursor-not-allowed' : ''}">
+                                ⬇ 背面へ
+                            </button>
+                            <button type="button" data-edit-action="z-up" data-index="${index}"
+                                    ${isLocked ? 'disabled' : ''}
+                                    class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white border border-amber-200 text-amber-900 hover:bg-amber-100 transition ${isLocked ? 'opacity-40 cursor-not-allowed' : ''}">
+                                ⬆ 前面へ
+                            </button>
+                        </div>
+                    </div>
+                `;
+                fragment.appendChild(card);
+            });
+
+            list.replaceChildren(fragment);
+        }
+
+        function updateCoordReadout(index) {
+            const list = document.getElementById('edit-stamps-list');
+            const item = stampsConfig[index];
+            if (!list || !item) return;
+            const xEl = list.querySelector(`strong[data-coord-x="${index}"]`);
+            const yEl = list.querySelector(`strong[data-coord-y="${index}"]`);
+            if (xEl) xEl.textContent = `${Math.round(item.charX)}%`;
+            if (yEl) yEl.textContent = `${Math.round(item.charY)}%`;
+        }
+
+        function applyCharacterScale(index, nextScale) {
+            const item = stampsConfig[index];
+            if (!item || item.locked) return;
+            const clamped = Math.round(Math.min(2.5, Math.max(0.4, nextScale)) * 100) / 100;
+            item.charScale = clamped;
+
+            const previewLayer = document.getElementById('edit-preview-chars-layer');
+            const charEl = previewLayer?.querySelector(`.editable-char[data-drag-index="${index}"]`);
+            if (charEl) {
+                charEl.style.setProperty('--char-scale', String(clamped));
+            }
+
+            const list = document.getElementById('edit-stamps-list');
+            const labelEl = list?.querySelector(`span[data-scale-label="${index}"]`);
+            const inputEl = list?.querySelector(`input[data-scale-index="${index}"]`);
+            if (labelEl) labelEl.textContent = `${clamped.toFixed(2)}x`;
+            if (inputEl && document.activeElement !== inputEl) {
+                inputEl.value = clamped.toFixed(2);
+            }
+
+            saveFormatState();
+            syncEditTextareaFromState();
+        }
+
+        function changeCharacterZOrder(index, delta) {
+            const item = stampsConfig[index];
+            if (!item) return;
+            if (item.locked) {
+                showToast('warning', `「${item.charName}」は鍵がかかっているため重ね順を変えられません`);
+                return;
+            }
+            const currentZ = Number.isFinite(Number(item.charZ)) ? Number(item.charZ) : index + 1;
+            const nextZ = Math.max(1, currentZ + delta);
+            item.charZ = nextZ;
+
+            const previewLayer = document.getElementById('edit-preview-chars-layer');
+            const charEl = previewLayer?.querySelector(`.editable-char[data-drag-index="${index}"]`);
+            if (charEl) {
+                charEl.style.zIndex = String(nextZ);
+            }
+
+            const list = document.getElementById('edit-stamps-list');
+            const zLabel = list?.querySelector(`span[data-z-label="${index}"]`);
+            if (zLabel) zLabel.textContent = String(nextZ);
+
+            renderEditPreviewStage();
+            saveFormatState();
+            syncEditTextareaFromState();
+            showToast('success', `「${item.charName}」の重ね順を ${nextZ} にしました`);
+        }
+
+        function setupGlobalPointerDragListeners() {
+            const previewLayer = document.getElementById('edit-preview-chars-layer');
+            const previewCanvas = document.getElementById('edit-preview-canvas');
+
+            previewLayer?.addEventListener('pointerdown', (e) => {
+                const charEl = e.target.closest('.editable-char');
+                if (!charEl || !previewCanvas) return;
+                const idx = Number(charEl.dataset.dragIndex);
+                if (!Number.isInteger(idx) || !stampsConfig[idx]) return;
+
+                if (stampsConfig[idx].locked) {
+                    showToast('warning', `「${stampsConfig[idx].charName}」は鍵がかかっているため動かせません`);
+                    return;
+                }
+
+                e.preventDefault();
+                activeDragState = {
+                    index: idx,
+                    element: charEl
+                };
+                charEl.classList.add('is-dragging');
+                charEl.style.zIndex = '999';
+            });
+
+            previewLayer?.addEventListener('wheel', (e) => {
+                const charEl = e.target.closest('.editable-char');
+                if (!charEl) return;
+                const idx = Number(charEl.dataset.dragIndex);
+                if (!Number.isInteger(idx) || !stampsConfig[idx]) return;
+
+                if (stampsConfig[idx].locked) {
+                    showToast('warning', `「${stampsConfig[idx].charName}」は鍵がかかっているためサイズ変更できません`);
+                    return;
+                }
+
+                e.preventDefault();
+                const delta = e.deltaY < 0 ? 0.05 : -0.05;
+                applyCharacterScale(idx, (Number(stampsConfig[idx].charScale) || 1) + delta);
+            }, { passive: false });
+
+            window.addEventListener('pointermove', (e) => {
+                if (!activeDragState || !previewCanvas) return;
+                const rect = previewCanvas.getBoundingClientRect();
+                if (rect.width <= 0 || rect.height <= 0) return;
+
+                const rawX = ((e.clientX - rect.left) / rect.width) * 100;
+                const rawY = ((e.clientY - rect.top) / rect.height) * 100;
+                const clampedX = Math.round(Math.min(125, Math.max(-25, rawX)));
+                const clampedY = Math.round(Math.min(125, Math.max(-25, rawY)));
+
+                const targetItem = stampsConfig[activeDragState.index];
+                if (!targetItem || targetItem.locked) return;
+
+                targetItem.charX = clampedX;
+                targetItem.charY = clampedY;
+                activeDragState.element.style.left = `${clampedX}%`;
+                activeDragState.element.style.top = `${clampedY}%`;
+                updateCoordReadout(activeDragState.index);
+            });
+
+            const endDrag = () => {
+                if (!activeDragState) return;
+                const item = stampsConfig[activeDragState.index];
+                const restoredZ = Number.isFinite(Number(item?.charZ)) ? Number(item.charZ) : activeDragState.index + 1;
+                activeDragState.element?.classList.remove('is-dragging');
+                if (activeDragState.element) {
+                    activeDragState.element.style.zIndex = String(restoredZ);
+                }
+                activeDragState = null;
+                saveFormatState();
+                syncEditTextareaFromState();
+            };
+
+            window.addEventListener('pointerup', endDrag);
+            window.addEventListener('pointercancel', endDrag);
+        }
+
+        function toggleStampLock(index) {
+            if (!stampsConfig[index]) return;
+            stampsConfig[index].locked = !stampsConfig[index].locked;
+            saveFormatState();
+            renderEditStampsList();
+            renderEditPreviewStage();
+            showToast(
+                'success',
+                stampsConfig[index].locked
+                    ? `「${stampsConfig[index].charName}」に鍵をかけました`
+                    : `「${stampsConfig[index].charName}」の鍵を解除しました`
+            );
+        }
+
+        function addStampItem() {
+            const nextNum = stampsConfig.length + 1;
+            const palette = ['#e11d48', '#059669', '#2563eb', '#d97706', '#7c3aed', '#0891b2', '#db2777'];
+            const emojis = ['🐻', '🦊', '🐰', '🐶', '🐱', '🐼', '🐨'];
+            const icons = ['☕', '🌳', '📚', '🥐', '🌟', '🎡', '🍰'];
+            const xPos = Math.min(90, Math.max(12, Math.round(15 + ((nextNum - 1) * 16) % 72)));
+            const yPos = nextNum % 2 === 0 ? 71 : 66;
+            const maxZ = stampsConfig.reduce((m, s, idx) => Math.max(m, Number.isFinite(Number(s.charZ)) ? Number(s.charZ) : idx + 1), 0);
+
+            stampsConfig.push({
+                id: String(nextNum),
+                name: `スポット${nextNum}`,
+                icon: icons[(nextNum - 1) % icons.length],
+                stampImage: '',
+                color: palette[(nextNum - 1) % palette.length],
+                rot: nextNum % 2 === 0 ? '6deg' : '-7deg',
+                label: '済',
+                charName: `キャラ${nextNum}`,
+                charEmoji: emojis[(nextNum - 1) % emojis.length],
+                charImage: '',
+                charX: xPos,
+                charY: yPos,
+                charScale: 1,
+                charZ: maxZ + 1,
+                locked: false
+            });
+
+            saveFormatState();
+            updateConfigTexts();
+            renderStampCard();
+            renderPhotoStage();
+            renderAdminPanel();
+            renderEditStampsList();
+            renderEditPreviewStage();
+            syncEditTextareaFromState();
+            showToast('success', `スタンプ総数を ${stampsConfig.length} 個に増やしました`);
+        }
+
+        function removeStampItem(index) {
+            if (stampsConfig.length <= 1) return;
+            stampsConfig.splice(index, 1);
+            stampsConfig = stampsConfig.map((item, idx) => ({
+                ...item,
+                id: String(idx + 1)
+            }));
+
+            collectedStamps = sanitizeStampsData(collectedStamps);
+            saveStamps();
+            saveFormatState();
+
+            updateConfigTexts();
+            renderStampCard();
+            renderPhotoStage();
+            renderAdminPanel();
+            renderEditStampsList();
+            renderEditPreviewStage();
+            syncEditTextareaFromState();
+            showToast('warning', `スタンプ総数を ${stampsConfig.length} 個に変更しました`);
+        }
+
+        // ==========================================
+        // localStorage 整合性チェック＆保存
+        // ==========================================
+        function sanitizeStampsData(rawData) {
+            if (!rawData || typeof rawData !== 'object' || Array.isArray(rawData)) {
+                return {};
+            }
+            const validIds = new Set(stampsConfig.map((s) => s.id));
+            const sanitized = {};
+
+            Object.entries(rawData).forEach(([key, value]) => {
+                const normalizedId = String(key);
+                if (!validIds.has(normalizedId)) return;
+                if (!value || typeof value !== 'object' || Array.isArray(value)) return;
+
+                const timestamp = typeof value.timestamp === 'string' && value.timestamp.trim()
+                    ? value.timestamp.trim()
+                    : getFormattedDateTime();
+
+                sanitized[normalizedId] = { timestamp };
+            });
+
+            return sanitized;
+        }
+
+        function loadStamps() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) {
+                    collectedStamps = {};
+                    return;
+                }
+                const parsed = JSON.parse(raw);
+                const sanitized = sanitizeStampsData(parsed);
+                collectedStamps = sanitized;
+
+                if (JSON.stringify(parsed) !== JSON.stringify(sanitized)) {
+                    saveStamps();
+                }
+            } catch (e) {
+                console.error('保存データの読み込みに失敗しました:', e);
+                collectedStamps = {};
+                saveStamps();
+            }
+        }
+
+        function saveStamps() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(collectedStamps));
+            } catch (e) {
+                console.error('データの保存に失敗しました:', e);
+            }
+        }
+
+        function getFormattedDateTime() {
+            const now = new Date();
+            const m = String(now.getMonth() + 1).padStart(2, '0');
+            const d = String(now.getDate()).padStart(2, '0');
+            const h = String(now.getHours()).padStart(2, '0');
+            const min = String(now.getMinutes()).padStart(2, '0');
+            return `${m}/${d} ${h}:${min}`;
+        }
+
+        // ==========================================
+        // 効果音＆クラッカー演出（単発広がり）
+        // ==========================================
+        function playPopSound() {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                const ctx = new AudioCtx();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(320, ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(680, ctx.currentTime + 0.08);
+                osc.frequency.exponentialRampToValueAtTime(480, ctx.currentTime + 0.16);
+
+                gain.gain.setValueAtTime(0.01, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + 0.03);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.22);
+
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + 0.23);
+            } catch (e) {}
+        }
+
+        function playCharacterAppearSound() {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                const ctx = new AudioCtx();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.14);
+
+                gain.gain.setValueAtTime(0.01, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.14, ctx.currentTime + 0.03);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.2);
+
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + 0.21);
+            } catch (e) {}
+        }
+
+        function playFanfareSound() {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                const ctx = new AudioCtx();
+                const notes = [523.25, 659.25, 783.99, 1046.50];
+                notes.forEach((freq, i) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, ctx.currentTime + i * 0.1);
+                    gain.gain.setValueAtTime(0.15, ctx.currentTime + i * 0.1);
+                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.1 + 0.45);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(ctx.currentTime + i * 0.1);
+                    osc.stop(ctx.currentTime + i * 0.1 + 0.46);
+                });
+            } catch (e) {}
+        }
+
+        function fireConfetti() {
+            if (typeof confetti !== 'function') return;
+            const colors = ['#f97316', '#f43f5e', '#facc15', '#10b981', '#3b82f6'];
+
+            confetti({
+                particleCount: 45,
+                angle: 60,
+                spread: 75,
+                startVelocity: 48,
+                scalar: 1.55,
+                origin: { x: 0.15, y: 0.65 },
+                colors
+            });
+            confetti({
+                particleCount: 45,
+                angle: 120,
+                spread: 75,
+                startVelocity: 48,
+                scalar: 1.55,
+                origin: { x: 0.85, y: 0.65 },
+                colors
+            });
+        }
+
+        // ==========================================
+        // スクロール制御＆押印 → 上スクロール → キャラ登場シーケンス
+        // ==========================================
+        function scrollToStampCard(instant = false) {
+            const stampCardEl = document.getElementById('stamp-card-section');
+            if (!stampCardEl) return;
+            const rect = stampCardEl.getBoundingClientRect();
+            const offset = Math.max(16, (window.innerHeight - rect.height) * 0.25);
+            const targetY = Math.max(0, window.scrollY + rect.top - offset);
+
+            if (instant) {
+                const prevBehavior = document.documentElement.style.scrollBehavior;
+                document.documentElement.style.scrollBehavior = 'auto';
+                window.scrollTo(0, targetY);
+                requestAnimationFrame(() => {
+                    document.documentElement.style.scrollBehavior = prevBehavior || '';
+                });
+            } else {
+                window.scrollTo({ top: targetY, behavior: 'smooth' });
+            }
+        }
+
+        function scrollToPhotoSection() {
+            const photoEl = document.getElementById('photo-section');
+            if (!photoEl) return;
+            const rect = photoEl.getBoundingClientRect();
+            const targetY = Math.max(0, window.scrollY + rect.top - 24);
+            window.scrollTo({ top: targetY, behavior: 'smooth' });
+        }
+
+        function checkUrlParameter() {
+            const params = new URLSearchParams(window.location.search);
+            const stampId = params.get('stamp');
+            if (stampId) {
+                switchMainTab('rally');
+                scrollToStampCard(true);
+                const startTimer = setTimeout(() => {
+                    processStamp(stampId, { fromInitialLoad: true });
+                }, 120);
+                sequenceTimers.push(startTimer);
+            }
+        }
+
+        function processStamp(stampId, options = {}) {
+            const config = stampsConfig.find((s) => s.id === String(stampId));
+            if (!config) {
+                showToast('error', `無効なスタンプ番号です (ID: ${stampId})`);
+                return;
+            }
+
+            if (collectedStamps[config.id]) {
+                showToast('warning', `「${config.name}」のスタンプはすでに取得済みです！`);
+                return;
+            }
+
+            clearSequenceTimers();
+
+            collectedStamps[config.id] = {
+                timestamp: getFormattedDateTime()
+            };
+            saveStamps();
+
+            if (!options.fromInitialLoad) {
+                scrollToStampCard(false);
+            }
+            renderStampCard(config.id);
+            renderAdminPanel();
+            playPopSound();
+            showToast('success', `スタンプゲット！（${config.name}）`);
+
+            const currentCount = Object.keys(collectedStamps).length;
+            const isComplete = currentCount === stampsConfig.length;
+
+            const scrollDelay = 1150;
+            const t1 = setTimeout(() => {
+                scrollToPhotoSection();
+            }, scrollDelay);
+
+            const charDelay = scrollDelay + 650;
+            const t2 = setTimeout(() => {
+                renderPhotoStage(config.id);
+                playCharacterAppearSound();
+                showToast('success', `「${config.charName}」が記念写真に登場しました！`);
+            }, charDelay);
+
+            sequenceTimers.push(t1, t2);
+
+            if (isComplete) {
+                const t3 = setTimeout(() => {
+                    playFanfareSound();
+                    fireConfetti();
+                    openModal('complete-modal');
+                }, charDelay + 1150);
+                sequenceTimers.push(t3);
+            }
+        }
+
+        // ==========================================
+        // UI描画：スタンプカード台紙（画像スタンプ対応）
+        // ==========================================
+        function renderStampCard(newlyStampedId = null) {
+            const grid = document.getElementById('stamp-grid');
+            const progressCount = document.getElementById('progress-count');
+            const totalCount = document.getElementById('total-count');
+            const progressBar = document.getElementById('progress-bar');
+            const completeBanner = document.getElementById('complete-banner');
+
+            const count = Object.keys(collectedStamps).length;
+            const total = stampsConfig.length;
+            const percent = total > 0 ? Math.round((count / total) * 100) : 0;
+
+            progressCount.textContent = count;
+            totalCount.textContent = total;
+            progressBar.style.width = `${percent}%`;
+
+            if (total > 0 && count === total) {
+                completeBanner.classList.remove('hidden');
+            } else {
+                completeBanner.classList.add('hidden');
+            }
+
+            grid.innerHTML = '';
+
+            stampsConfig.forEach((item) => {
+                const record = collectedStamps[item.id];
+                const isNew = newlyStampedId === item.id;
+                const customStampUrl = sanitizeImageUrl(item.stampImage || '');
+
+                const slot = document.createElement('div');
+                slot.className = 'stamp-slot rounded-2xl flex flex-col items-center justify-center p-2 relative select-none';
+
+                if (record) {
+                    slot.style.borderColor = '#e6d8c3';
+                    slot.style.backgroundColor = '#fffaf2';
+
+                    if (customStampUrl) {
+                        const img = document.createElement('img');
+                        img.src = customStampUrl;
+                        img.alt = `${item.name}のスタンプ`;
+                        img.className = `custom-stamp-img ${isNew ? 'animate-stamp-pop' : ''}`;
+                        img.style.setProperty('--stamp-rot', item.rot || '-8deg');
+                        img.onerror = () => {
+                            img.remove();
+                            const fallbackStamp = document.createElement('div');
+                            fallbackStamp.className = `hanko-stamp flex flex-col items-center justify-center ${isNew ? 'animate-stamp-pop' : ''}`;
+                            fallbackStamp.style.color = item.color;
+                            fallbackStamp.style.borderColor = item.color;
+                            fallbackStamp.style.setProperty('--stamp-rot', item.rot);
+                            fallbackStamp.style.transform = `rotate(${item.rot})`;
+                            fallbackStamp.innerHTML = `
+                                <span class="text-xl sm:text-2xl leading-none mb-0.5">${escapeHtml(item.icon)}</span>
+                                <span class="text-xs sm:text-sm font-black tracking-widest leading-none">${escapeHtml(item.label)}</span>
+                                <span class="text-[8px] sm:text-[9px] font-bold mt-0.5 opacity-90">${escapeHtml(item.name)}</span>
+                            `;
+                            slot.prepend(fallbackStamp);
+                        };
+                        slot.appendChild(img);
+
+                        const ts = document.createElement('span');
+                        ts.className = 'absolute bottom-1 right-1.5 text-[9px] font-bold text-amber-800/70 bg-white/80 px-1 rounded';
+                        ts.textContent = record.timestamp;
+                        slot.appendChild(ts);
+                    } else {
+                        slot.innerHTML = `
+                            <div class="hanko-stamp flex flex-col items-center justify-center ${isNew ? 'animate-stamp-pop' : ''}"
+                                 style="color: ${item.color}; border-color: ${item.color}; --stamp-rot: ${item.rot}; transform: rotate(${item.rot});">
+                                <span class="text-xl sm:text-2xl leading-none mb-0.5">${escapeHtml(item.icon)}</span>
+                                <span class="text-xs sm:text-sm font-black tracking-widest leading-none">${escapeHtml(item.label)}</span>
+                                <span class="text-[8px] sm:text-[9px] font-bold mt-0.5 opacity-90">${escapeHtml(item.name)}</span>
+                            </div>
+                            <span class="absolute bottom-1 right-1.5 text-[9px] font-bold text-amber-800/70 bg-white/80 px-1 rounded">
+                                ${escapeHtml(record.timestamp)}
+                            </span>
+                        `;
+                    }
+                } else {
+                    slot.innerHTML = `
+                        <span class="text-xl sm:text-2xl opacity-30 grayscale mb-0.5">${escapeHtml(item.icon)}</span>
+                        <span class="text-xs font-bold text-amber-900/40">No.${escapeHtml(item.id)}</span>
+                        <span class="text-[10px] font-medium text-amber-900/40 mt-0.5 text-center leading-tight">${escapeHtml(item.name)}</span>
+                    `;
+                }
+
+                grid.appendChild(slot);
+            });
+        }
+
+        // ==========================================
+        // UI描画：記念写真＆キャラクターレイヤー＋画像保存
+        // ==========================================
+        function createDefaultCharacterSvg(item) {
+            const safeColor = /^#[0-9a-fA-F]{3,8}$/.test(item.color) ? item.color : '#e11d48';
+            return `
+                <div class="flex flex-col items-center">
+                    <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white/95 border-2 flex items-center justify-center shadow-md"
+                         style="border-color: ${safeColor};">
+                        <span class="text-3xl sm:text-4xl leading-none">${item.charEmoji}</span>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderPhotoStage(newlyAppearedId = null) {
+            const layer = document.getElementById('photo-characters-layer');
+            const countBadge = document.getElementById('photo-char-count');
+
+            const collectedList = stampsConfig.filter((item) => !!collectedStamps[item.id]);
+            countBadge.textContent = `${collectedList.length} / ${stampsConfig.length}`;
+
+            layer.innerHTML = '';
+
+            collectedList.forEach((item, idx) => {
+                const isJustAppeared = newlyAppearedId === item.id;
+                const zVal = Number.isFinite(Number(item.charZ)) ? Number(item.charZ) : idx + 1;
+                const charEl = document.createElement('div');
+                charEl.className = `photo-char ${isJustAppeared ? 'animate-char-fadein' : 'is-visible'}`;
+                charEl.style.left = `${item.charX}%`;
+                charEl.style.top = `${item.charY}%`;
+                charEl.style.zIndex = String(zVal);
+                charEl.style.setProperty('--char-scale', String(item.charScale));
+
+                if (item.charImage) {
+                    const img = document.createElement('img');
+                    img.src = item.charImage;
+                    img.alt = item.charName;
+                    img.className = 'w-16 h-16 sm:w-20 sm:h-20 object-contain rounded-xl';
+                    img.onerror = () => {
+                        charEl.innerHTML = createDefaultCharacterSvg(item);
+                    };
+                    charEl.appendChild(img);
+                } else {
+                    charEl.innerHTML = createDefaultCharacterSvg(item);
+                }
+
+                layer.appendChild(charEl);
+            });
+        }
+
+        function drawRoundRectPath(ctx, x, y, w, h, r) {
+            const radius = Math.min(r, w / 2, h / 2);
+            ctx.beginPath();
+            ctx.moveTo(x + radius, y);
+            ctx.arcTo(x + w, y, x + w, y + h, radius);
+            ctx.arcTo(x + w, y + h, x, y + h, radius);
+            ctx.arcTo(x, y + h, x, y, radius);
+            ctx.arcTo(x, y, x + w, y, radius);
+            ctx.closePath();
+        }
+
+        function loadImageForCanvas(src) {
+            return new Promise((resolve, reject) => {
+                const img = new Image();
+                if (!src.startsWith('data:') && !src.startsWith('blob:')) {
+                    img.crossOrigin = 'anonymous';
+                }
+                img.onload = () => resolve(img);
+                img.onerror = reject;
+                img.src = src;
+            });
+        }
+
+        async function downloadCommemorativePhoto() {
+            const photoEl = document.getElementById('photo-canvas');
+            const rect = photoEl ? photoEl.getBoundingClientRect() : null;
+            const domWidth = rect && rect.width > 0 ? rect.width : 444;
+            const isSm = window.innerWidth >= 640;
+
+            const width = 1200;
+            const height = 750;
+            const scaleToExport = width / domWidth;
+
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) {
+                showToast('error', '記念写真を生成できませんでした');
+                return;
+            }
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(0, 0, width, height);
+            ctx.clip();
+
+            let drewCustomBg = false;
+            if (bgConfig.photoBgImage) {
+                try {
+                    const bgImg = await loadImageForCanvas(bgConfig.photoBgImage);
+                    ctx.drawImage(bgImg, 0, 0, width, height);
+                    drewCustomBg = true;
+                } catch (e) {
+                    drewCustomBg = false;
+                }
+            }
+
+            if (!drewCustomBg) {
+                const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
+                skyGrad.addColorStop(0, '#bae6fd');
+                skyGrad.addColorStop(0.58, '#e0f2fe');
+                skyGrad.addColorStop(0.58, '#bbf7d0');
+                skyGrad.addColorStop(1, '#86efac');
+                ctx.fillStyle = skyGrad;
+                ctx.fillRect(0, 0, width, height);
+
+                ctx.save();
+                ctx.globalAlpha = 0.85;
+                ctx.fillStyle = '#fde047';
+                ctx.beginPath();
+                ctx.arc(width * (670 / 800), height * (95 / 500), height * (44 / 500), 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+
+                ctx.save();
+                ctx.globalAlpha = 0.85;
+                ctx.fillStyle = '#ffffff';
+                const drawCloud = (cx, cy, s) => {
+                    ctx.beginPath();
+                    ctx.ellipse(cx, cy, 54 * s, 22 * s, 0, 0, Math.PI * 2);
+                    ctx.arc(cx - 20 * s, cy - 10 * s, 24 * s, 0, Math.PI * 2);
+                    ctx.arc(cx + 16 * s, cy - 11 * s, 26 * s, 0, Math.PI * 2);
+                    ctx.fill();
+                };
+                drawCloud(width * (160 / 800), height * (105 / 500), width / 800);
+                drawCloud(width * (430 / 800), height * (82 / 500), (width / 800) * 0.85);
+                ctx.restore();
+
+                ctx.save();
+                ctx.globalAlpha = 0.7;
+                ctx.fillStyle = '#a7f3d0';
+                ctx.beginPath();
+                ctx.moveTo(0, height * (295 / 500));
+                ctx.bezierCurveTo(
+                    width * (160 / 800), height * (215 / 500),
+                    width * (250 / 800), height * (285 / 500),
+                    width * (340 / 800), height * (285 / 500)
+                );
+                ctx.bezierCurveTo(
+                    width * (490 / 800), height * (285 / 500),
+                    width * (650 / 800), height * (265 / 500),
+                    width, height * (265 / 500)
+                );
+                ctx.lineTo(width, height * (320 / 500));
+                ctx.lineTo(0, height * (320 / 500));
+                ctx.closePath();
+                ctx.fill();
+                ctx.restore();
+
+                ctx.fillStyle = '#86efac';
+                ctx.beginPath();
+                ctx.moveTo(0, height * (305 / 500));
+                ctx.quadraticCurveTo(width * 0.5, height * (280 / 500), width, height * (305 / 500));
+                ctx.lineTo(width, height);
+                ctx.lineTo(0, height);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.save();
+                ctx.globalAlpha = 0.45;
+                ctx.fillStyle = '#fef9c3';
+                ctx.beginPath();
+                ctx.ellipse(width * 0.5, height * (395 / 500), width * (310 / 800), height * (48 / 500), 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            const collectedList = stampsConfig
+                .map((item, idx) => ({
+                    item,
+                    z: Number.isFinite(Number(item.charZ)) ? Number(item.charZ) : idx + 1,
+                    idx
+                }))
+                .filter(({ item }) => !!collectedStamps[item.id])
+                .sort((a, b) => (a.z - b.z) || (a.idx - b.idx))
+                .map(({ item }) => item);
+
+            for (const item of collectedList) {
+                const cx = (Number(item.charX) / 100) * width;
+                const cy = (Number(item.charY) / 100) * height;
+                const charScale = Number(item.charScale) || 1;
+                const baseDomSize = item.charImage ? (isSm ? 80 : 64) : (isSm ? 64 : 56);
+                const cardSize = baseDomSize * charScale * scaleToExport;
+                const safeColor = /^#[0-9a-fA-F]{3,8}$/.test(item.color) ? item.color : '#e11d48';
+
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.shadowColor = 'rgba(0, 0, 0, 0.16)';
+                ctx.shadowBlur = 10 * scaleToExport;
+                ctx.shadowOffsetY = 6 * scaleToExport;
+
+                let drewCustomImage = false;
+                if (item.charImage) {
+                    try {
+                        const img = await loadImageForCanvas(item.charImage);
+                        drawRoundRectPath(ctx, -cardSize / 2, -cardSize / 2, cardSize, cardSize, 12 * charScale * scaleToExport);
+                        ctx.save();
+                        ctx.clip();
+                        ctx.drawImage(img, -cardSize / 2, -cardSize / 2, cardSize, cardSize);
+                        ctx.restore();
+                        drewCustomImage = true;
+                    } catch (e) {
+                        drewCustomImage = false;
+                    }
+                }
+
+                if (!drewCustomImage) {
+                    const radius = 16 * charScale * scaleToExport;
+                    drawRoundRectPath(ctx, -cardSize / 2, -cardSize / 2, cardSize, cardSize, radius);
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+                    ctx.fill();
+
+                    ctx.shadowColor = 'transparent';
+                    ctx.lineWidth = 2 * charScale * scaleToExport;
+                    ctx.strokeStyle = safeColor;
+                    ctx.stroke();
+
+                    const emojiDomSize = isSm ? 36 : 30;
+                    ctx.font = `${Math.round(emojiDomSize * charScale * scaleToExport)}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(item.charEmoji || item.icon || '✨', 0, 1.5 * charScale * scaleToExport);
+                }
+
+                ctx.restore();
+            }
+
+            ctx.restore();
+
+            try {
+                const dataUrl = canvas.toDataURL('image/png');
+                const defaultName = `commemorative_photo_${collectedList.length}of${stampsConfig.length}.png`;
+                openSaveChoiceModal({
+                    title: '記念写真の保存方法を選択',
+                    defaultFilename: defaultName,
+                    onExecute: (filename, mode) => {
+                        triggerBlobOrDataUrlDownload(dataUrl, filename);
+                        showToast('success', `${filename} を${mode === 'overwrite' ? '上書き' : '別名'}保存しました！`);
+                    }
+                });
+            } catch (e) {
+                showToast('error', '記念写真の保存に失敗しました');
+            }
+        }
+
+        // ==========================================
+        // UI描画：テスト用＆QRコード発行パネル
+        // ==========================================
+        function getStampUrl(id) {
+            const url = new URL(window.location.href);
+            url.searchParams.set('stamp', id);
+            return url.toString();
+        }
+
+        function renderAdminPanel() {
+            const list = document.getElementById('admin-stamp-list');
+            const fragment = document.createDocumentFragment();
+
+            stampsConfig.forEach((item) => {
+                const isCollected = !!collectedStamps[item.id];
+                const row = document.createElement('div');
+                row.className = 'flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 p-2.5 rounded-2xl bg-amber-50/70 border border-amber-100';
+
+                row.innerHTML = `
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="text-lg">${escapeHtml(item.icon)}</span>
+                        <div class="leading-tight">
+                            <div class="text-xs sm:text-sm font-bold text-amber-900 flex items-center gap-1.5">
+                                <span>No.${escapeHtml(item.id)} ${escapeHtml(item.name)}</span>
+                                ${isCollected ? '<span class="text-[10px] bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded-full">取得済</span>' : ''}
+                            </div>
+                            <div class="text-[10px] text-amber-700/70 font-mono">?stamp=${encodeURIComponent(item.id)}</div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1.5 w-full sm:w-auto justify-end">
+                        <button type="button" data-action="simulate" data-id="${escapeHtml(item.id)}"
+                                class="flex-1 sm:flex-none text-xs font-bold px-3 py-2 rounded-xl transition active:scale-95 ${isCollected ? 'bg-amber-200/80 text-amber-900 hover:bg-amber-200' : 'bg-orange-500 text-white hover:bg-orange-600 shadow-sm'}">
+                            URLを踏む
+                        </button>
+                        <button type="button" data-action="copy" data-id="${escapeHtml(item.id)}" title="URLをコピー"
+                                class="text-xs font-bold bg-white hover:bg-amber-100 text-amber-900 border border-amber-200 px-2.5 py-2 rounded-xl transition">
+                            コピー
+                        </button>
+                        <button type="button" data-action="qr" data-id="${escapeHtml(item.id)}" title="QRコードを表示"
+                                class="text-xs font-bold bg-white hover:bg-amber-100 text-amber-900 border border-amber-200 px-2.5 py-2 rounded-xl transition">
+                            QR
+                        </button>
+                    </div>
+                `;
+                fragment.appendChild(row);
+            });
+
+            list.replaceChildren(fragment);
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        // ==========================================
+        // トースト通知
+        // ==========================================
+        function showToast(type, message) {
+            const container = document.getElementById('toast-container');
+            const box = document.getElementById('toast-box');
+            const icon = document.getElementById('toast-icon');
+            const msg = document.getElementById('toast-message');
+
+            if (toastTimer) clearTimeout(toastTimer);
+            if (toastHideTimer) clearTimeout(toastHideTimer);
+
+            box.classList.remove('toast-enter', 'toast-exit');
+            void box.offsetWidth;
+
+            if (type === 'success') {
+                box.className = 'w-full flex items-center gap-3 px-4 py-3 rounded-2xl shadow-lg border font-bold text-sm sm:text-base bg-emerald-50 border-emerald-300 text-emerald-800 toast-enter';
+                icon.textContent = '✨';
+            } else if (type === 'warning') {
+                box.className = 'w-full flex items-center gap-3 px-4 py-3 rounded-2xl shadow-lg border font-bold text-sm sm:text-base bg-amber-50 border-amber-300 text-amber-900 toast-enter';
+                icon.textContent = '💡';
+            } else {
+                box.className = 'w-full flex items-center gap-3 px-4 py-3 rounded-2xl shadow-lg border font-bold text-sm sm:text-base bg-rose-50 border-rose-300 text-rose-800 toast-enter';
+                icon.textContent = '⚠️';
+            }
+
+            msg.textContent = message;
+            container.classList.remove('hidden');
+
+            toastTimer = setTimeout(() => {
+                box.classList.remove('toast-enter');
+                box.classList.add('toast-exit');
+                toastHideTimer = setTimeout(() => {
+                    container.classList.add('hidden');
+                    box.classList.remove('toast-exit');
+                }, 350);
+            }, 3000);
+        }
+
+        // ==========================================
+        // モーダル制御・クリップボードコピー・QR保存
+        // ==========================================
+        function openModal(id) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.classList.remove('hidden');
+            el.classList.add('flex');
+        }
+
+        function closeModal(id) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.classList.add('hidden');
+            el.classList.remove('flex');
+        }
+
+        function getOpenModalIds() {
+            return MODAL_IDS.filter((id) => {
+                const el = document.getElementById(id);
+                return el && !el.classList.contains('hidden');
+            });
+        }
+
+        function fallbackCopyText(text) {
+            const temp = document.createElement('textarea');
+            temp.value = text;
+            temp.style.position = 'fixed';
+            temp.style.opacity = '0';
+            document.body.appendChild(temp);
+            temp.select();
+            try {
+                const ok = document.execCommand('copy');
+                if (ok) {
+                    showToast('success', 'URLをコピーしました！');
+                } else {
+                    showToast('error', 'コピーに失敗しました');
+                }
+            } catch (e) {
+                showToast('error', 'コピーに失敗しました');
+            } finally {
+                document.body.removeChild(temp);
+            }
+        }
+
+        async function copyText(text) {
+            if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                try {
+                    await navigator.clipboard.writeText(text);
+                    showToast('success', 'URLをコピーしました！');
+                    return;
+                } catch (e) {}
+            }
+            fallbackCopyText(text);
+        }
+
+        function showQrModal(stampId) {
+            const config = stampsConfig.find((s) => s.id === String(stampId));
+            if (!config) return;
+
+            currentQrStamp = config;
+            currentQrUrl = getStampUrl(stampId);
+            document.getElementById('qr-modal-title').textContent = `No.${config.id} ${config.name} のQR`;
+            document.getElementById('qr-modal-url').textContent = currentQrUrl;
+
+            const container = document.getElementById('qrcode-container');
+            container.innerHTML = '';
+
+            if (typeof QRCode === 'function') {
+                new QRCode(container, {
+                    text: currentQrUrl,
+                    width: 180,
+                    height: 180,
+                    colorDark: '#4a3f35',
+                    colorLight: '#ffffff',
+                    correctLevel: QRCode.CorrectLevel.M
+                });
+            } else {
+                container.innerHTML = '<p class="text-xs text-rose-500">QRコード生成ライブラリを読み込めませんでした</p>';
+            }
+
+            openModal('qr-modal');
+        }
+
+        function downloadQrImage() {
+            const container = document.getElementById('qrcode-container');
+            if (!container) return;
+
+            const canvas = container.querySelector('canvas');
+            const img = container.querySelector('img');
+            let dataUrl = '';
+
+            if (canvas && typeof canvas.toDataURL === 'function') {
+                dataUrl = canvas.toDataURL('image/png');
+            } else if (img && img.src) {
+                if (img.src.startsWith('data:image/')) {
+                    dataUrl = img.src;
+                } else {
+                    try {
+                        const exportCanvas = document.createElement('canvas');
+                        exportCanvas.width = img.naturalWidth || 180;
+                        exportCanvas.height = img.naturalHeight || 180;
+                        const ctx = exportCanvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0);
+                        dataUrl = exportCanvas.toDataURL('image/png');
+                    } catch (e) {
+                        dataUrl = '';
+                    }
+                }
+            }
+
+            if (!dataUrl) {
+                showToast('error', 'QRコード画像を生成できませんでした');
+                return;
+            }
+
+            const defaultName = currentQrStamp ? `stamp_${currentQrStamp.id}.png` : 'stamp_qr.png';
+            openSaveChoiceModal({
+                title: 'QRコード画像の保存方法を選択',
+                defaultFilename: defaultName,
+                onExecute: (filename, mode) => {
+                    triggerBlobOrDataUrlDownload(dataUrl, filename);
+                    showToast('success', `${filename} を${mode === 'overwrite' ? '上書き' : '別名'}保存しました！`);
+                }
+            });
+        }
+
+        // ==========================================
+        // イベントリスナー設定
+        // ==========================================
+        function setupEventListeners() {
+            document.getElementById('save-choice-overwrite')?.addEventListener('click', () => {
+                completeSaveChoice('overwrite');
+            });
+            document.getElementById('save-choice-rename')?.addEventListener('click', () => {
+                completeSaveChoice('rename');
+            });
+            document.getElementById('save-choice-cancel')?.addEventListener('click', () => {
+                pendingSaveAction = null;
+                closeModal('save-choice-modal');
+            });
+
+            document.getElementById('tab-rally')?.addEventListener('click', () => switchMainTab('rally'));
+            document.getElementById('tab-edit')?.addEventListener('click', () => switchMainTab('edit'));
+
+            document.getElementById('btn-load-sheet-url')?.addEventListener('click', () => {
+                const rawUrl = document.getElementById('edit-sheet-url')?.value || '';
+                loadCsvFromSpreadsheetUrl(rawUrl);
+            });
+
+            document.getElementById('edit-sheet-url')?.addEventListener('change', (e) => {
+                savedSheetUrl = String(e.target.value || '').trim();
+                saveFormatState();
+            });
+
+            document.getElementById('edit-csv-file')?.addEventListener('change', (e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    const text = typeof ev.target?.result === 'string' ? ev.target.result : '';
+                    applyCsvString(text);
+                };
+                reader.readAsText(file, 'UTF-8');
+                e.target.value = '';
+            });
+
+            document.getElementById('btn-download-sample-csv')?.addEventListener('click', () => {
+                downloadSampleCsv();
+            });
+
+            document.getElementById('btn-apply-csv-text')?.addEventListener('click', () => {
+                const text = document.getElementById('edit-csv-textarea')?.value || '';
+                applyCsvString(text);
+            });
+
+            document.getElementById('btn-export-json')?.addEventListener('click', () => {
+                exportStampsJsonFile();
+            });
+
+            document.getElementById('btn-restore-default-format')?.addEventListener('click', () => {
+                localStorage.removeItem(CUSTOM_CONFIG_KEY);
+                stampsConfig = cloneDefaultConfig();
+                bgConfig = { ...DEFAULT_BACKGROUND_CONFIG };
+                savedSheetUrl = '';
+                collectedStamps = sanitizeStampsData(collectedStamps);
+                saveStamps();
+                applyBackgroundsToDom();
+                updateConfigTexts();
+                renderStampCard();
+                renderPhotoStage();
+                renderAdminPanel();
+                syncEditTextareaFromState();
+                renderEditStampsList();
+                renderEditPreviewStage();
+                showToast('warning', '初期デフォルトの見た目に戻しました');
+            });
+
+            document.getElementById('btn-add-stamp-row')?.addEventListener('click', () => {
+                addStampItem();
+            });
+
+            const editListEl = document.getElementById('edit-stamps-list');
+            editListEl?.addEventListener('click', (e) => {
+                const lockBtn = e.target.closest('button[data-edit-action="toggle-lock"]');
+                if (lockBtn) {
+                    const idx = Number(lockBtn.dataset.index);
+                    if (Number.isInteger(idx)) {
+                        toggleStampLock(idx);
+                    }
+                    return;
+                }
+
+                const zDownBtn = e.target.closest('button[data-edit-action="z-down"]');
+                if (zDownBtn) {
+                    const idx = Number(zDownBtn.dataset.index);
+                    if (Number.isInteger(idx)) {
+                        changeCharacterZOrder(idx, -1);
+                    }
+                    return;
+                }
+
+                const zUpBtn = e.target.closest('button[data-edit-action="z-up"]');
+                if (zUpBtn) {
+                    const idx = Number(zUpBtn.dataset.index);
+                    if (Number.isInteger(idx)) {
+                        changeCharacterZOrder(idx, 1);
+                    }
+                    return;
+                }
+
+                const removeBtn = e.target.closest('button[data-edit-action="remove"]');
+                if (removeBtn) {
+                    const idx = Number(removeBtn.dataset.index);
+                    if (Number.isInteger(idx)) {
+                        removeStampItem(idx);
+                    }
+                }
+            });
+
+            editListEl?.addEventListener('input', (e) => {
+                const input = e.target;
+                if (!input.matches('input[data-scale-index]')) return;
+                const idx = Number(input.dataset.scaleIndex);
+                const val = parseFloat(input.value);
+                if (Number.isInteger(idx) && Number.isFinite(val)) {
+                    applyCharacterScale(idx, val);
+                }
+            });
+
+            const savePhotoBtn = document.getElementById('btn-save-photo');
+            if (savePhotoBtn) {
+                savePhotoBtn.addEventListener('click', () => {
+                    downloadCommemorativePhoto();
+                });
+            }
+
+            document.getElementById('admin-stamp-list').addEventListener('click', (e) => {
+                const btn = e.target.closest('button[data-action]');
+                if (!btn) return;
+                const action = btn.dataset.action;
+                const id = btn.dataset.id;
+
+                if (action === 'simulate') {
+                    const newUrl = getStampUrl(id);
+                    window.history.replaceState({}, '', newUrl);
+                    processStamp(id);
+                } else if (action === 'copy') {
+                    copyText(getStampUrl(id));
+                } else if (action === 'qr') {
+                    showQrModal(id);
+                }
+            });
+
+            document.getElementById('btn-replay-confetti').addEventListener('click', () => {
+                playFanfareSound();
+                fireConfetti();
+            });
+            document.getElementById('modal-btn-confetti').addEventListener('click', () => {
+                playFanfareSound();
+                fireConfetti();
+            });
+
+            document.getElementById('modal-btn-close').addEventListener('click', () => {
+                closeModal('complete-modal');
+                scrollToPhotoSection();
+            });
+
+            document.getElementById('qr-modal-download').addEventListener('click', () => {
+                downloadQrImage();
+            });
+            document.getElementById('qr-modal-copy').addEventListener('click', () => {
+                copyText(currentQrUrl);
+            });
+            document.getElementById('qr-modal-close').addEventListener('click', () => {
+                closeModal('qr-modal');
+            });
+
+            document.getElementById('btn-reset').addEventListener('click', () => {
+                openModal('reset-modal');
+            });
+            document.getElementById('reset-modal-cancel').addEventListener('click', () => {
+                closeModal('reset-modal');
+            });
+            document.getElementById('reset-modal-confirm').addEventListener('click', () => {
+                clearSequenceTimers();
+                collectedStamps = {};
+                saveStamps();
+                const cleanUrl = new URL(window.location.href);
+                cleanUrl.searchParams.delete('stamp');
+                window.history.replaceState({}, '', cleanUrl.toString());
+
+                updateConfigTexts();
+                renderStampCard();
+                renderPhotoStage();
+                renderAdminPanel();
+                closeModal('reset-modal');
+                showToast('warning', 'スタンプをリセットしました。');
+            });
+
+            MODAL_IDS.forEach((modalId) => {
+                const modalEl = document.getElementById(modalId);
+                if (!modalEl) return;
+                modalEl.addEventListener('click', (e) => {
+                    if (e.target === modalEl) {
+                        if (modalId === 'save-choice-modal') {
+                            pendingSaveAction = null;
+                        }
+                        closeModal(modalId);
+                    }
+                });
+            });
+
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    const openModals = getOpenModalIds();
+                    if (openModals.length > 0) {
+                        const topId = openModals[openModals.length - 1];
+                        if (topId === 'save-choice-modal') {
+                            pendingSaveAction = null;
+                        }
+                        closeModal(topId);
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
