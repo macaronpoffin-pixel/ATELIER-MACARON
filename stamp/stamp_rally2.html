@@ -283,7 +283,7 @@
             <span class="inline-block bg-orange-100 text-orange-600 text-xs font-bold px-3 py-1 rounded-full tracking-wider">
                 EVENT STAMP RALLY
             </span>
-            <h1 class="text-2xl sm:text-3xl font-black text-amber-900 tracking-tight">
+            <h1 id="event-title" class="text-2xl sm:text-3xl font-black text-amber-900 tracking-tight">
                 まちあるきスタンプラリー
             </h1>
             <p id="header-guide-text" class="text-sm text-amber-800/80">
@@ -314,12 +314,7 @@
             <section id="photo-section" class="stamp-card rounded-3xl p-5 sm:p-6 space-y-4">
                 <div class="flex items-center justify-between gap-2">
                     <div>
-                        <span class="inline-block bg-sky-100 text-sky-700 text-[11px] font-bold px-2.5 py-0.5 rounded-full mb-1">
-                            COMMEMORATIVE PHOTO
-                        </span>
-                        <h2 class="text-lg sm:text-xl font-black text-amber-900">
-                            みんなと記念写真
-                        </h2>
+                        <span id="event-period" class="hidden inline-block bg-sky-100 text-sky-700 text-xs font-bold px-2.5 py-1 rounded-full"></span>
                     </div>
                     <span id="photo-char-count" class="text-xs font-bold bg-amber-100 text-amber-900 px-3 py-1.5 rounded-full shrink-0">
                         0 / 5
@@ -442,6 +437,27 @@
                     Googleスプレッドシートの公開CSV URL（または共有URL）やCSVファイルから読み込めます。1〜2行目に背景画像（<code class="bg-amber-100 px-1 rounded">#photo_bg_img</code> / <code class="bg-amber-100 px-1 rounded">#card_bg_img</code>）、3行目に見出し、4行目以降に項目を記述してください。
                 </p>
 
+                <div id="event-fields" class="grid grid-cols-1 sm:grid-cols-2 gap-2 bg-amber-50/70 p-3 rounded-2xl border border-amber-200/70">
+                    <label class="block text-xs font-bold text-amber-900 sm:col-span-2">参加者が読み込むデータ
+                        <select data-event-key="dataSource" class="mt-1 w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-xs text-amber-950">
+                            <option value="sheet">スプレッドシート</option>
+                            <option value="json">サーバーの stamps.json</option>
+                        </select>
+                    </label>
+                    <label class="block text-xs font-bold text-amber-900 sm:col-span-2">タイトル
+                        <input data-event-key="title" type="text" class="mt-1 w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-xs text-amber-950">
+                    </label>
+                    <label class="block text-xs font-bold text-amber-900">開催開始日時
+                        <input data-event-key="startDate" type="datetime-local" class="mt-1 w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-xs text-amber-950">
+                    </label>
+                    <label class="block text-xs font-bold text-amber-900">開催終了日時
+                        <input data-event-key="endDate" type="datetime-local" class="mt-1 w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-xs text-amber-950">
+                    </label>
+                    <label class="block text-xs font-bold text-amber-900">スタンプ記録の削除日時
+                        <input data-event-key="deleteDate" type="datetime-local" class="mt-1 w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-xs text-amber-950">
+                    </label>
+                </div>
+
                 <!-- スプレッドシートURL入力欄 -->
                 <div class="space-y-1.5 bg-amber-50/70 p-3 rounded-2xl border border-amber-200/70">
                     <label for="edit-sheet-url" class="block text-xs font-bold text-amber-900">
@@ -479,6 +495,10 @@
                               class="w-full rounded-2xl border border-amber-200 bg-white p-3 text-xs font-mono text-amber-950 focus:outline-none focus:ring-2 focus:ring-orange-400"
                               placeholder="#photo_bg_img,https://example.com/photo-bg.jpg&#10;#card_bg_img,https://example.com/card-bg.jpg&#10;id,name,icon,stampImage,..."></textarea>
                     <div class="flex flex-wrap gap-2 pt-1">
+                        <button id="btn-copy-for-sheet" type="button"
+                                class="w-full bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs sm:text-sm py-2.5 px-4 rounded-2xl transition active:scale-95">
+                            📋 シート用にコピー
+                        </button>
                         <button id="btn-apply-csv-text" type="button"
                                 class="flex-1 bg-amber-800 hover:bg-amber-900 text-white font-bold text-xs sm:text-sm py-2.5 px-4 rounded-2xl transition active:scale-95">
                             CSVテキストを反映
@@ -687,6 +707,13 @@
         const EDIT_ACCESS_CODE = '2026';
 
         // ==========================================
+        // スタンプラリーの内容を読み込むスプレッドシート（ウェブに公開したCSVのURL）
+        // 空欄にすると、これまで通り stamps.json を読み込みます
+        // ==========================================
+        const SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRDWzQR7RXXPVO5GRZrddSx5tD_jt1KIvWoO9dsJ7zXgx8hFp0qr40YbwegkwAqzCPZlSgsTNOQmZmL/pub?gid=0&single=true&output=csv';
+        const SHEET_CACHE_KEY = 'online_stamp_rally_sheet_cache';
+
+        // ==========================================
         // デフォルト設定（CSV・JSON未指定時は従来通りの見た目）
         // ==========================================
         const DEFAULT_BACKGROUND_CONFIG = {
@@ -789,6 +816,9 @@
         let stampsConfig = cloneDefaultConfig();
         let bgConfig = { ...DEFAULT_BACKGROUND_CONFIG };
         let savedSheetUrl = '';
+        const DEFAULT_EVENT_CONFIG = { title: 'まちあるきスタンプラリー', startDate: '', endDate: '', deleteDate: '', dataSource: 'sheet' };
+        const EVENT_META = { '#title': 'title', '#start_date': 'startDate', '#end_date': 'endDate', '#delete_date': 'deleteDate', '#data_source': 'dataSource' };
+        let eventConfig = { ...DEFAULT_EVENT_CONFIG };
         let showPreviewLabels = true;
         let collectedStamps = {};
         let isEditTabAllowed = false;
@@ -800,6 +830,69 @@
         let sequenceTimers = [];
         let activeDragState = null;
         let pendingSaveAction = null;
+
+        // 日時は日本時間として扱う（例: 2027/1/10 18:00、日付だけなら 0:00）
+        function parseEventDate(value) {
+            const m = String(value || '').trim().match(/^(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::\d{2})?)?$/);
+            if (!m) return null;
+            const [y, mo, d, h, mi] = [1, 2, 3, 4, 5].map((i) => Number(m[i] || 0));
+            const check = new Date(Date.UTC(y, mo - 1, d));
+            if (check.getUTCMonth() !== mo - 1 || check.getUTCDate() !== d || h > 23 || mi > 59) return null;
+            return { time: Date.UTC(y, mo - 1, d, h - 9, mi), y, mo, d, h, mi, hasTime: m[4] !== undefined };
+        }
+
+        function normalizeEventConfig(raw) {
+            const result = { ...DEFAULT_EVENT_CONFIG };
+            Object.keys(result).forEach((key) => {
+                const value = String(raw?.[key] ?? '').trim();
+                if (value) result[key] = value;
+            });
+            result.dataSource = result.dataSource.toLowerCase() === 'json' ? 'json' : 'sheet';
+            return result;
+        }
+
+        function applyEventTexts() {
+            const titleEl = document.getElementById('event-title');
+            if (titleEl) titleEl.textContent = eventConfig.title;
+            document.title = eventConfig.title;
+
+            const format = (value) => {
+                const p = parseEventDate(value);
+                if (!p) return '';
+                const week = '日月火水木金土'[new Date(Date.UTC(p.y, p.mo - 1, p.d)).getUTCDay()];
+                const time = p.hasTime ? ` ${p.h}:${String(p.mi).padStart(2, '0')}` : '';
+                return `${p.y}/${p.mo}/${p.d}(${week})${time}`;
+            };
+            const start = format(eventConfig.startDate);
+            const end = format(eventConfig.endDate);
+            const periodEl = document.getElementById('event-period');
+            if (periodEl) {
+                periodEl.textContent = `開催期間 ${start} 〜 ${end}`;
+                periodEl.classList.toggle('hidden', !start && !end);
+            }
+
+            document.querySelectorAll('[data-event-key]').forEach((input) => {
+                if (document.activeElement === input) return;
+                const key = input.dataset.eventKey;
+                if (input.type !== 'datetime-local') {
+                    input.value = eventConfig[key];
+                    return;
+                }
+                const p = parseEventDate(eventConfig[key]);
+                const two = (n) => String(n).padStart(2, '0');
+                input.value = p ? `${p.y}-${two(p.mo)}-${two(p.d)}T${two(p.h)}:${two(p.mi)}` : '';
+            });
+        }
+
+        // 削除日時を過ぎていたら、それより前に集めたスタンプの記録を消す
+        function purgeExpiredStamps() {
+            const limit = parseEventDate(eventConfig.deleteDate);
+            if (!limit || Date.now() < limit.time) return false;
+            const expired = Object.keys(collectedStamps).filter((id) => !(collectedStamps[id].at >= limit.time));
+            expired.forEach((id) => delete collectedStamps[id]);
+            if (expired.length) saveStamps();
+            return expired.length > 0;
+        }
 
         function cloneDefaultConfig() {
             return DEFAULT_STAMPS_CONFIG.map((item, idx) => ({
@@ -1007,8 +1100,11 @@
         window.addEventListener('DOMContentLoaded', async () => {
             checkEditAccessFromUrl();
             loadStoredFormat();
-            await tryLoadRemoteJsonFormat();
+            if (!(await tryLoadSheetFormat())) {
+                await tryLoadRemoteJsonFormat();
+            }
             loadStamps();
+            purgeExpiredStamps();
             applyBackgroundsToDom();
             updateConfigTexts();
             updatePreviewLabelToggleButton();
@@ -1088,6 +1184,7 @@
                     return;
                 }
                 const parsed = JSON.parse(raw);
+                eventConfig = normalizeEventConfig(parsed?.event);
                 savedSheetUrl = typeof parsed?.sheetUrl === 'string' ? parsed.sheetUrl : '';
                 showPreviewLabels = typeof parsed?.showPreviewLabels === 'boolean' ? parsed.showPreviewLabels : true;
                 if (parsed && Array.isArray(parsed.stamps) && parsed.stamps.length > 0) {
@@ -1108,13 +1205,56 @@
             }
         }
 
-        async function tryLoadRemoteJsonFormat() {
-            if (window.location.protocol === 'file:') return;
+        // 戻り値 true: 内容が確定した（stamps.json は読まない）
+        async function tryLoadSheetFormat() {
+            if (!SHEET_CSV_URL) return false;
+            savedSheetUrl = SHEET_CSV_URL;
+
+            // エディット画面では、調整中の内容を上書きしない（「URLから読込」で更新できる）
+            if (isEditTabAllowed && localStorage.getItem(CUSTOM_CONFIG_KEY)) return true;
+
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 8000);
+            try {
+                const res = await fetch(SHEET_CSV_URL, { cache: 'no-store', signal: controller.signal });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const text = await res.text();
+                if (/<!doctype html>|<html[\s>]/i.test(text.slice(0, 300))) throw new Error('CSVではありません');
+                const parsed = parseCsvWithImagesAndStamps(text);
+                // シートで json が指定されていれば stamps.json を使う（読めないときはシートの内容を使う）
+                if (parsed.event.dataSource === 'json' && await tryLoadRemoteJsonFormat(parsed.event)) {
+                    saveFormatState();
+                    localStorage.setItem(SHEET_CACHE_KEY, SHEET_CSV_URL);
+                    return true;
+                }
+                if (parsed.stamps.length === 0) throw new Error('スタンプ行がありません');
+
+                stampsConfig = parsed.stamps;
+                bgConfig = { ...parsed.backgrounds };
+                eventConfig = parsed.event;
+                saveFormatState();
+                localStorage.setItem(SHEET_CACHE_KEY, SHEET_CSV_URL);
+                return true;
+            } catch (e) {
+                console.error('スプレッドシートの読み込みに失敗しました:', e);
+                // 前回シートから読み込んだ内容があれば、それを使い続ける
+                return localStorage.getItem(SHEET_CACHE_KEY) === SHEET_CSV_URL
+                    && Boolean(localStorage.getItem(CUSTOM_CONFIG_KEY));
+            } finally {
+                clearTimeout(timer);
+            }
+        }
+
+        async function tryLoadRemoteJsonFormat(sheetEvent = null) {
+            if (window.location.protocol === 'file:') return false;
             try {
                 const res = await fetch('./stamps.json', { cache: 'no-store' });
-                if (!res.ok) return;
+                if (!res.ok) return false;
                 const data = await res.json();
                 if (data && Array.isArray(data.stamps) && data.stamps.length > 0) {
+                    // 古い stamps.json にタイトルや日時がなければ、シートの値を使う
+                    eventConfig = normalizeEventConfig(data.event || sheetEvent);
+                    if (sheetEvent) eventConfig.dataSource = sheetEvent.dataSource;
                     stampsConfig = data.stamps.map((s, idx) => normalizeStampItem(s, idx));
                     bgConfig = {
                         photoBgImage: sanitizeImageUrl(data.backgrounds?.photoBgImage || ''),
@@ -1123,16 +1263,19 @@
                     if (typeof data.showPreviewLabels === 'boolean') {
                         showPreviewLabels = data.showPreviewLabels;
                     }
+                    return true;
                 }
             } catch (e) {
                 // stamps.json 未配置時はローカルまたはデフォルト設定を使用
             }
+            return false;
         }
 
         function saveFormatState() {
             try {
                 localStorage.setItem(CUSTOM_CONFIG_KEY, JSON.stringify({
                     sheetUrl: savedSheetUrl,
+                    event: eventConfig,
                     showPreviewLabels,
                     backgrounds: bgConfig,
                     stamps: stampsConfig
@@ -1210,6 +1353,7 @@
         }
 
         function updateConfigTexts() {
+            applyEventTexts();
             const totalCountEl = document.getElementById('total-count');
             const photoCountEl = document.getElementById('photo-char-count');
             const completeDesc = document.getElementById('complete-modal-desc');
@@ -1292,6 +1436,7 @@
 
             const nextBg = { ...DEFAULT_BACKGROUND_CONFIG };
             const normalRows = [];
+            const eventRaw = {};
 
             allRows.forEach((row) => {
                 const first = String(row[0] || '').trim().toLowerCase();
@@ -1299,6 +1444,8 @@
                     nextBg.photoBgImage = sanitizeImageUrl(row[1] || '');
                 } else if (first === '#card_bg_img' || first === 'card_bg_img') {
                     nextBg.cardBgImage = sanitizeImageUrl(row[1] || '');
+                } else if (EVENT_META[first]) {
+                    eventRaw[EVENT_META[first]] = row[1] || '';
                 } else if (first.startsWith('#')) {
                     // その他のコメント行は無視
                 } else {
@@ -1393,7 +1540,7 @@
                 });
             });
 
-            return { stamps, backgrounds: nextBg };
+            return { stamps, backgrounds: nextBg, event: normalizeEventConfig(eventRaw) };
         }
 
         function buildCsvFromCurrentState() {
@@ -1405,7 +1552,10 @@
                 s.charName, s.charEmoji, s.charImage || '', s.charX, s.charY, Number(s.charScale || 1).toFixed(2), Number.isFinite(Number(s.charZ)) ? Number(s.charZ) : idx + 1
             ].map((cell) => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(','));
 
-            return [metaLine1, metaLine2, header.join(','), ...bodyLines].join('\n');
+            const eventLines = Object.entries(EVENT_META)
+                .map(([tag, key]) => `${tag},"${String(eventConfig[key]).replace(/"/g, '""')}"`);
+
+            return [...eventLines, metaLine1, metaLine2, header.join(','), ...bodyLines].join('\n');
         }
 
         function syncEditTextareaFromState() {
@@ -1429,6 +1579,7 @@
 
             stampsConfig = parsed.stamps;
             bgConfig = { ...parsed.backgrounds };
+            eventConfig = parsed.event;
             saveFormatState();
 
             collectedStamps = sanitizeStampsData(collectedStamps);
@@ -1451,6 +1602,7 @@
                 version: 10,
                 updatedAt: new Date().toISOString(),
                 sheetUrl: savedSheetUrl,
+                event: eventConfig,
                 showPreviewLabels,
                 backgrounds: bgConfig,
                 stamps: stampsConfig
@@ -1839,7 +1991,7 @@
                     ? value.timestamp.trim()
                     : getFormattedDateTime();
 
-                sanitized[normalizedId] = { timestamp };
+                sanitized[normalizedId] = Number.isFinite(value.at) ? { timestamp, at: value.at } : { timestamp };
             });
 
             return sanitized;
@@ -2028,6 +2180,8 @@
                 return;
             }
 
+            purgeExpiredStamps();
+
             if (collectedStamps[config.id]) {
                 showToast('warning', `「${config.name}」のスタンプはすでに取得済みです！`);
                 return;
@@ -2036,7 +2190,8 @@
             clearSequenceTimers();
 
             collectedStamps[config.id] = {
-                timestamp: getFormattedDateTime()
+                timestamp: getFormattedDateTime(),
+                at: Date.now()
             };
             saveStamps();
 
@@ -2500,8 +2655,10 @@
         // ==========================================
         // UI描画：テスト用＆QRコード発行パネル
         // ==========================================
-        function getStampUrl(id) {
+        function getStampUrl(id, keepEdit = false) {
             const url = new URL(window.location.href);
+            // QRコードやコピーしたURLには、エディット番号を含めない
+            if (!keepEdit) url.searchParams.delete('edit');
             url.searchParams.set('stamp', id);
             return url.toString();
         }
@@ -2624,7 +2781,7 @@
             });
         }
 
-        function fallbackCopyText(text) {
+        function fallbackCopyText(text, doneMessage) {
             const temp = document.createElement('textarea');
             temp.value = text;
             temp.style.position = 'fixed';
@@ -2634,7 +2791,7 @@
             try {
                 const ok = document.execCommand('copy');
                 if (ok) {
-                    showToast('success', 'URLをコピーしました！');
+                    showToast('success', doneMessage);
                 } else {
                     showToast('error', 'コピーに失敗しました');
                 }
@@ -2645,15 +2802,15 @@
             }
         }
 
-        async function copyText(text) {
+        async function copyText(text, doneMessage = 'URLをコピーしました！') {
             if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
                 try {
                     await navigator.clipboard.writeText(text);
-                    showToast('success', 'URLをコピーしました！');
+                    showToast('success', doneMessage);
                     return;
                 } catch (e) {}
             }
-            fallbackCopyText(text);
+            fallbackCopyText(text, doneMessage);
         }
 
         function showQrModal(stampId) {
@@ -2773,6 +2930,25 @@
                 downloadSampleCsv();
             });
 
+            document.getElementById('event-fields')?.addEventListener('change', (e) => {
+                const key = e.target.dataset.eventKey;
+                if (!key) return;
+                const value = e.target.type === 'datetime-local'
+                    ? e.target.value.replace(/-/g, '/').replace('T', ' ')
+                    : e.target.value;
+                eventConfig = normalizeEventConfig({ ...eventConfig, [key]: value });
+                saveFormatState();
+                syncEditTextareaFromState();
+            });
+
+            document.getElementById('btn-copy-for-sheet')?.addEventListener('click', () => {
+                // タブ区切りにすると、シートに貼り付けたとき列が分かれる
+                const tsv = parseCsvText(buildCsvFromCurrentState())
+                    .map((row) => row.map((cell) => cell.replace(/[\t\r\n]+/g, ' ')).join('\t'))
+                    .join('\n');
+                copyText(tsv, 'シート用にコピーしました！A1を選んで貼り付けてください');
+            });
+
             document.getElementById('btn-apply-csv-text')?.addEventListener('click', () => {
                 const text = document.getElementById('edit-csv-textarea')?.value || '';
                 applyCsvString(text);
@@ -2786,6 +2962,7 @@
                 localStorage.removeItem(CUSTOM_CONFIG_KEY);
                 stampsConfig = cloneDefaultConfig();
                 bgConfig = { ...DEFAULT_BACKGROUND_CONFIG };
+                eventConfig = { ...DEFAULT_EVENT_CONFIG };
                 savedSheetUrl = '';
                 showPreviewLabels = true;
                 updatePreviewLabelToggleButton();
@@ -2868,7 +3045,7 @@
                 const id = btn.dataset.id;
 
                 if (action === 'simulate') {
-                    const newUrl = getStampUrl(id);
+                    const newUrl = getStampUrl(id, true);
                     window.history.replaceState({}, '', newUrl);
                     processStamp(id);
                 } else if (action === 'copy') {
