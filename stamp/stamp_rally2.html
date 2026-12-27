@@ -540,6 +540,28 @@
         </footer>
     </main>
 
+    <!-- スマホ用：記念写真表示＆長押し保存モーダル -->
+    <div id="photo-save-modal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl p-5 max-w-sm w-full text-center shadow-2xl border-2 border-sky-200 animate-modal-pop space-y-3.5">
+            <h3 class="font-black text-base text-amber-900">
+                📸 記念写真
+            </h3>
+
+            <div class="rounded-2xl overflow-hidden border-2 border-amber-100 bg-sky-50 shadow-sm">
+                <img id="photo-save-modal-img" alt="記念写真" class="w-full h-auto block select-all">
+            </div>
+
+            <div class="bg-amber-50 border border-amber-200/80 rounded-2xl px-3.5 py-2.5 text-xs font-bold text-amber-900 leading-relaxed">
+                👆 長押しで保存（画像を長押しして「写真に保存」または「画像を保存」を選んでください）
+            </div>
+
+            <button id="photo-save-modal-close" type="button"
+                    class="w-full bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-sm py-2.5 rounded-xl transition">
+                閉じる
+            </button>
+        </div>
+    </div>
+
     <!-- 保存時：上書き／別名 選択モーダル（JSON保存専用） -->
     <div id="save-choice-modal" class="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm hidden items-center justify-center p-4">
         <div class="bg-white rounded-3xl p-6 max-w-sm w-full text-center shadow-2xl border-2 border-amber-200 animate-modal-pop space-y-4">
@@ -748,7 +770,7 @@
 
         const STORAGE_KEY = 'online_stamp_rally_v1';
         const CUSTOM_CONFIG_KEY = 'online_stamp_rally_custom_format_v10';
-        const MODAL_IDS = ['save-choice-modal', 'complete-modal', 'qr-modal', 'reset-modal'];
+        const MODAL_IDS = ['photo-save-modal', 'save-choice-modal', 'complete-modal', 'qr-modal', 'reset-modal'];
 
         let stampsConfig = cloneDefaultConfig();
         let bgConfig = { ...DEFAULT_BACKGROUND_CONFIG };
@@ -2130,7 +2152,7 @@
         }
 
         // ==========================================
-        // UI描画：記念写真＆キャラクターレイヤー＋画像保存
+        // UI描画：記念写真＆キャラクターレイヤー＋画像保存（PC自動DL / スマホ長押しモーダル）
         // ==========================================
         function createDefaultCharacterSvg(item) {
             const safeColor = /^#[0-9a-fA-F]{3,8}$/.test(item.color) ? item.color : '#e11d48';
@@ -2201,6 +2223,21 @@
                 img.onerror = reject;
                 img.src = src;
             });
+        }
+
+        function isSmartphonePhotoDevice() {
+            const ua = navigator.userAgent || '';
+            const isMobileUa = /iPhone|iPod|Android.*Mobile|Windows Phone/i.test(ua);
+            const isSmallScreen = window.innerWidth < 640;
+            return isMobileUa || isSmallScreen;
+        }
+
+        function openMobilePhotoSaveModal(dataUrl) {
+            const modalImg = document.getElementById('photo-save-modal-img');
+            if (modalImg) {
+                modalImg.src = dataUrl;
+            }
+            openModal('photo-save-modal');
         }
 
         async function downloadCommemorativePhoto() {
@@ -2372,9 +2409,13 @@
 
             try {
                 const dataUrl = canvas.toDataURL('image/png');
-                const filename = `commemorative_photo_${collectedList.length}of${stampsConfig.length}.png`;
-                triggerBlobOrDataUrlDownload(dataUrl, filename);
-                showToast('success', `${filename} を保存しました！`);
+                if (isSmartphonePhotoDevice()) {
+                    openMobilePhotoSaveModal(dataUrl);
+                } else {
+                    const filename = `commemorative_photo_${collectedList.length}of${stampsConfig.length}.png`;
+                    triggerBlobOrDataUrlDownload(dataUrl, filename);
+                    showToast('success', `${filename} を保存しました！`);
+                }
             } catch (e) {
                 showToast('error', '記念写真の保存に失敗しました');
             }
@@ -2493,6 +2534,10 @@
             if (!el) return;
             el.classList.add('hidden');
             el.classList.remove('flex');
+            if (id === 'photo-save-modal') {
+                const modalImg = document.getElementById('photo-save-modal-img');
+                if (modalImg) modalImg.removeAttribute('src');
+            }
         }
 
         function getOpenModalIds() {
@@ -2603,6 +2648,10 @@
         // イベントリスナー設定
         // ==========================================
         function setupEventListeners() {
+            document.getElementById('photo-save-modal-close')?.addEventListener('click', () => {
+                closeModal('photo-save-modal');
+            });
+
             document.getElementById('save-choice-overwrite')?.addEventListener('click', () => {
                 completeSaveChoice('overwrite');
             });
