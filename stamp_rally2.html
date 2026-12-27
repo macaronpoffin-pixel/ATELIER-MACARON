@@ -727,7 +727,7 @@
         ];
 
         const STORAGE_KEY = 'online_stamp_rally_v1';
-        const CUSTOM_CONFIG_KEY = 'online_stamp_rally_custom_format_v7';
+        const CUSTOM_CONFIG_KEY = 'online_stamp_rally_custom_format_v8';
         const MODAL_IDS = ['save-choice-modal', 'complete-modal', 'qr-modal', 'reset-modal'];
 
         let stampsConfig = cloneDefaultConfig();
@@ -1364,7 +1364,7 @@
 
         function exportStampsJsonFile() {
             const payload = {
-                version: 7,
+                version: 8,
                 updatedAt: new Date().toISOString(),
                 sheetUrl: savedSheetUrl,
                 backgrounds: bgConfig,
@@ -1399,6 +1399,18 @@
         // ==========================================
         // エディット画面：アイコン直接ドラッグ移動・拡大縮小・重ね順＆鍵ロック
         // ==========================================
+        function createEditEmojiBox(emojiText, borderColor) {
+            const box = document.createElement('div');
+            box.className = 'w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white/95 border-2 flex items-center justify-center shadow-md';
+            box.style.borderColor = borderColor;
+
+            const span = document.createElement('span');
+            span.className = 'text-2xl sm:text-3xl leading-none';
+            span.textContent = emojiText;
+            box.appendChild(span);
+            return box;
+        }
+
         function renderEditPreviewStage() {
             const layer = document.getElementById('edit-preview-chars-layer');
             if (!layer) return;
@@ -1417,18 +1429,30 @@
 
                 const safeColor = /^#[0-9a-fA-F]{3,8}$/.test(item.color) ? item.color : '#e11d48';
                 const lockBadge = isLocked ? ' 🔒' : '';
+                const customCharUrl = sanitizeImageUrl(item.charImage || '');
 
-                charEl.innerHTML = `
-                    <div class="flex flex-col items-center">
-                        <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white/95 border-2 flex items-center justify-center shadow-md"
-                             style="border-color: ${safeColor};">
-                            <span class="text-2xl sm:text-3xl leading-none">${escapeHtml(item.charEmoji || item.icon)}</span>
-                        </div>
-                        <span class="mt-1 text-[10px] font-black ${isLocked ? 'bg-slate-800/80' : 'bg-amber-950/75'} text-white px-1.5 py-0.5 rounded-full whitespace-nowrap">
-                            #${escapeHtml(item.id)} ${escapeHtml(item.charName)} (z:${zVal})${lockBadge}
-                        </span>
-                    </div>
-                `;
+                const visualWrapper = document.createElement('div');
+                visualWrapper.className = 'flex flex-col items-center';
+
+                if (customCharUrl) {
+                    const img = document.createElement('img');
+                    img.src = customCharUrl;
+                    img.alt = item.charName;
+                    img.className = 'w-14 h-14 sm:w-16 sm:h-16 object-contain rounded-xl bg-white/80 shadow-md';
+                    img.onerror = () => {
+                        img.replaceWith(createEditEmojiBox(item.charEmoji || item.icon, safeColor));
+                    };
+                    visualWrapper.appendChild(img);
+                } else {
+                    visualWrapper.appendChild(createEditEmojiBox(item.charEmoji || item.icon, safeColor));
+                }
+
+                const badge = document.createElement('span');
+                badge.className = `mt-1 text-[10px] font-black ${isLocked ? 'bg-slate-800/80' : 'bg-amber-950/75'} text-white px-1.5 py-0.5 rounded-full whitespace-nowrap`;
+                badge.textContent = `#${item.id} ${item.charName} (z:${zVal})${lockBadge}`;
+                visualWrapper.appendChild(badge);
+
+                charEl.appendChild(visualWrapper);
                 layer.appendChild(charEl);
             });
         }
