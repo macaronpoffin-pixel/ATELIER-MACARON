@@ -114,6 +114,7 @@
         /* エディット用プレビューのドラッグ可能キャラ（キャラ本体のみを基準にして中心を一致させる） */
         .editable-char {
             position: absolute;
+            flex-shrink: 0;
             transform: translate(-50%, -50%) scale(var(--char-scale, 1));
             user-select: none;
             touch-action: none;
@@ -1449,7 +1450,7 @@
         // ==========================================
         function createEditEmojiBox(emojiText, borderColor) {
             const box = document.createElement('div');
-            box.className = 'w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white/95 border-2 flex items-center justify-center shadow-md';
+            box.className = 'w-14 h-14 sm:w-16 sm:h-16 shrink-0 rounded-2xl bg-white/95 border-2 flex items-center justify-center shadow-md';
             box.style.borderColor = borderColor;
 
             const span = document.createElement('span');
@@ -1483,7 +1484,7 @@
                     const img = document.createElement('img');
                     img.src = customCharUrl;
                     img.alt = item.charName;
-                    img.className = 'w-16 h-16 sm:w-20 sm:h-20 object-contain rounded-xl';
+                    img.className = 'w-16 h-16 sm:w-20 sm:h-20 shrink-0 object-contain rounded-xl';
                     img.onerror = () => {
                         img.replaceWith(createEditEmojiBox(item.charEmoji || item.icon, safeColor));
                     };
