@@ -547,8 +547,12 @@
                 📸 記念写真
             </h3>
 
-            <div class="rounded-2xl overflow-hidden border-2 border-amber-100 bg-sky-50 shadow-sm">
-                <img id="photo-save-modal-img" alt="記念写真" class="w-full h-auto block select-all">
+            <div class="rounded-2xl overflow-hidden border-2 border-amber-100 bg-sky-50 shadow-sm min-h-[160px] flex items-center justify-center">
+                <div id="photo-save-modal-loading" class="py-10 px-4 text-xs font-bold text-amber-800/80 space-y-2">
+                    <div class="text-2xl animate-pulse">📸</div>
+                    <div>記念写真を生成中…</div>
+                </div>
+                <img id="photo-save-modal-img" alt="記念写真" class="w-full h-auto block select-all hidden">
             </div>
 
             <div class="bg-amber-50 border border-amber-200/80 rounded-2xl px-3.5 py-2.5 text-xs font-bold text-amber-900 leading-relaxed">
@@ -2152,7 +2156,7 @@
         }
 
         // ==========================================
-        // UI描画：記念写真＆キャラクターレイヤー＋画像保存（PC自動DL / スマホ長押しモーダル）
+        // UI描画：記念写真＆キャラクターレイヤー＋画像保存（PC自動DL / スマホ先行モーダル＋並列タイムアウト読込）
         // ==========================================
         function createDefaultCharacterSvg(item) {
             const safeColor = /^#[0-9a-fA-F]{3,8}$/.test(item.color) ? item.color : '#e11d48';
@@ -2213,14 +2217,36 @@
             ctx.closePath();
         }
 
-        function loadImageForCanvas(src) {
+        function loadImageWithTimeout(src, timeoutMs = 2500) {
             return new Promise((resolve, reject) => {
                 const img = new Image();
+                let settled = false;
+
+                const timer = setTimeout(() => {
+                    if (settled) return;
+                    settled = true;
+                    img.src = '';
+                    reject(new Error('Image load timeout'));
+                }, timeoutMs);
+
                 if (!src.startsWith('data:') && !src.startsWith('blob:')) {
                     img.crossOrigin = 'anonymous';
                 }
-                img.onload = () => resolve(img);
-                img.onerror = reject;
+
+                img.onload = () => {
+                    if (settled) return;
+                    settled = true;
+                    clearTimeout(timer);
+                    resolve(img);
+                };
+
+                img.onerror = (err) => {
+                    if (settled) return;
+                    settled = true;
+                    clearTimeout(timer);
+                    reject(err);
+                };
+
                 img.src = src;
             });
         }
@@ -2232,15 +2258,107 @@
             return isMobileUa || isSmallScreen;
         }
 
-        function openMobilePhotoSaveModal(dataUrl) {
+        function setMobilePhotoModalLoading(isLoading) {
+            const loadingEl = document.getElementById('photo-save-modal-loading');
+            const imgEl = document.getElementById('photo-save-modal-img');
+            if (loadingEl) {
+                loadingEl.classList.toggle('hidden', !isLoading);
+            }
+            if (imgEl) {
+                imgEl.classList.toggle('hidden', isLoading);
+            }
+        }
+
+        function openMobilePhotoSaveModal(dataUrl = '') {
             const modalImg = document.getElementById('photo-save-modal-img');
             if (modalImg) {
-                modalImg.src = dataUrl;
+                if (dataUrl) {
+                    modalImg.src = dataUrl;
+                    setMobilePhotoModalLoading(false);
+                } else {
+                    modalImg.removeAttribute('src');
+                    setMobilePhotoModalLoading(true);
+                }
             }
             openModal('photo-save-modal');
         }
 
+        function drawDefaultPhotoBackground(ctx, width, height) {
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
+            skyGrad.addColorStop(0, '#bae6fd');
+            skyGrad.addColorStop(0.58, '#e0f2fe');
+            skyGrad.addColorStop(0.58, '#bbf7d0');
+            skyGrad.addColorStop(1, '#86efac');
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, width, height);
+
+            ctx.save();
+            ctx.globalAlpha = 0.85;
+            ctx.fillStyle = '#fde047';
+            ctx.beginPath();
+            ctx.arc(width * (670 / 800), height * (95 / 500), height * (44 / 500), 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+
+            ctx.save();
+            ctx.globalAlpha = 0.85;
+            ctx.fillStyle = '#ffffff';
+            const drawCloud = (cx, cy, s) => {
+                ctx.beginPath();
+                ctx.ellipse(cx, cy, 54 * s, 22 * s, 0, 0, Math.PI * 2);
+                ctx.arc(cx - 20 * s, cy - 10 * s, 24 * s, 0, Math.PI * 2);
+                ctx.arc(cx + 16 * s, cy - 11 * s, 26 * s, 0, Math.PI * 2);
+                ctx.fill();
+            };
+            drawCloud(width * (160 / 800), height * (105 / 500), width / 800);
+            drawCloud(width * (430 / 800), height * (82 / 500), (width / 800) * 0.85);
+            ctx.restore();
+
+            ctx.save();
+            ctx.globalAlpha = 0.7;
+            ctx.fillStyle = '#a7f3d0';
+            ctx.beginPath();
+            ctx.moveTo(0, height * (295 / 500));
+            ctx.bezierCurveTo(
+                width * (160 / 800), height * (215 / 500),
+                width * (250 / 800), height * (285 / 500),
+                width * (340 / 800), height * (285 / 500)
+            );
+            ctx.bezierCurveTo(
+                width * (490 / 800), height * (285 / 500),
+                width * (650 / 800), height * (265 / 500),
+                width, height * (265 / 500)
+            );
+            ctx.lineTo(width, height * (320 / 500));
+            ctx.lineTo(0, height * (320 / 500));
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+
+            ctx.fillStyle = '#86efac';
+            ctx.beginPath();
+            ctx.moveTo(0, height * (305 / 500));
+            ctx.quadraticCurveTo(width * 0.5, height * (280 / 500), width, height * (305 / 500));
+            ctx.lineTo(width, height);
+            ctx.lineTo(0, height);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.save();
+            ctx.globalAlpha = 0.45;
+            ctx.fillStyle = '#fef9c3';
+            ctx.beginPath();
+            ctx.ellipse(width * 0.5, height * (395 / 500), width * (310 / 800), height * (48 / 500), 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+
         async function downloadCommemorativePhoto() {
+            const isMobile = isSmartphonePhotoDevice();
+            if (isMobile) {
+                openMobilePhotoSaveModal('');
+            }
+
             const photoEl = document.getElementById('photo-canvas');
             const rect = photoEl ? photoEl.getBoundingClientRect() : null;
             const domWidth = rect && rect.width > 0 ? rect.width : 444;
@@ -2249,101 +2367,6 @@
             const width = 1200;
             const height = 750;
             const scaleToExport = width / domWidth;
-
-            const canvas = document.createElement('canvas');
-            canvas.width = width;
-            canvas.height = height;
-            const ctx = canvas.getContext('2d');
-            if (!ctx) {
-                showToast('error', '記念写真を生成できませんでした');
-                return;
-            }
-
-            ctx.save();
-            ctx.beginPath();
-            ctx.rect(0, 0, width, height);
-            ctx.clip();
-
-            let drewCustomBg = false;
-            if (bgConfig.photoBgImage) {
-                try {
-                    const bgImg = await loadImageForCanvas(bgConfig.photoBgImage);
-                    ctx.drawImage(bgImg, 0, 0, width, height);
-                    drewCustomBg = true;
-                } catch (e) {
-                    drewCustomBg = false;
-                }
-            }
-
-            if (!drewCustomBg) {
-                const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
-                skyGrad.addColorStop(0, '#bae6fd');
-                skyGrad.addColorStop(0.58, '#e0f2fe');
-                skyGrad.addColorStop(0.58, '#bbf7d0');
-                skyGrad.addColorStop(1, '#86efac');
-                ctx.fillStyle = skyGrad;
-                ctx.fillRect(0, 0, width, height);
-
-                ctx.save();
-                ctx.globalAlpha = 0.85;
-                ctx.fillStyle = '#fde047';
-                ctx.beginPath();
-                ctx.arc(width * (670 / 800), height * (95 / 500), height * (44 / 500), 0, Math.PI * 2);
-                ctx.fill();
-                ctx.restore();
-
-                ctx.save();
-                ctx.globalAlpha = 0.85;
-                ctx.fillStyle = '#ffffff';
-                const drawCloud = (cx, cy, s) => {
-                    ctx.beginPath();
-                    ctx.ellipse(cx, cy, 54 * s, 22 * s, 0, 0, Math.PI * 2);
-                    ctx.arc(cx - 20 * s, cy - 10 * s, 24 * s, 0, Math.PI * 2);
-                    ctx.arc(cx + 16 * s, cy - 11 * s, 26 * s, 0, Math.PI * 2);
-                    ctx.fill();
-                };
-                drawCloud(width * (160 / 800), height * (105 / 500), width / 800);
-                drawCloud(width * (430 / 800), height * (82 / 500), (width / 800) * 0.85);
-                ctx.restore();
-
-                ctx.save();
-                ctx.globalAlpha = 0.7;
-                ctx.fillStyle = '#a7f3d0';
-                ctx.beginPath();
-                ctx.moveTo(0, height * (295 / 500));
-                ctx.bezierCurveTo(
-                    width * (160 / 800), height * (215 / 500),
-                    width * (250 / 800), height * (285 / 500),
-                    width * (340 / 800), height * (285 / 500)
-                );
-                ctx.bezierCurveTo(
-                    width * (490 / 800), height * (285 / 500),
-                    width * (650 / 800), height * (265 / 500),
-                    width, height * (265 / 500)
-                );
-                ctx.lineTo(width, height * (320 / 500));
-                ctx.lineTo(0, height * (320 / 500));
-                ctx.closePath();
-                ctx.fill();
-                ctx.restore();
-
-                ctx.fillStyle = '#86efac';
-                ctx.beginPath();
-                ctx.moveTo(0, height * (305 / 500));
-                ctx.quadraticCurveTo(width * 0.5, height * (280 / 500), width, height * (305 / 500));
-                ctx.lineTo(width, height);
-                ctx.lineTo(0, height);
-                ctx.closePath();
-                ctx.fill();
-
-                ctx.save();
-                ctx.globalAlpha = 0.45;
-                ctx.fillStyle = '#fef9c3';
-                ctx.beginPath();
-                ctx.ellipse(width * 0.5, height * (395 / 500), width * (310 / 800), height * (48 / 500), 0, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.restore();
-            }
 
             const collectedList = stampsConfig
                 .map((item, idx) => ({
@@ -2355,6 +2378,45 @@
                 .sort((a, b) => (a.z - b.z) || (a.idx - b.idx))
                 .map(({ item }) => item);
 
+            const bgPromise = bgConfig.photoBgImage
+                ? loadImageWithTimeout(bgConfig.photoBgImage, 2500).catch(() => null)
+                : Promise.resolve(null);
+
+            const charImageMap = new Map();
+            const charPromises = collectedList
+                .filter((item) => Boolean(item.charImage))
+                .map(async (item) => {
+                    try {
+                        const img = await loadImageWithTimeout(item.charImage, 2500);
+                        charImageMap.set(item.id, img);
+                    } catch (e) {
+                        charImageMap.set(item.id, null);
+                    }
+                });
+
+            const [bgImg] = await Promise.all([bgPromise, Promise.all(charPromises)]);
+
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) {
+                if (isMobile) closeModal('photo-save-modal');
+                showToast('error', '記念写真を生成できませんでした');
+                return;
+            }
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(0, 0, width, height);
+            ctx.clip();
+
+            if (bgImg) {
+                ctx.drawImage(bgImg, 0, 0, width, height);
+            } else {
+                drawDefaultPhotoBackground(ctx, width, height);
+            }
+
             for (const item of collectedList) {
                 const cx = (Number(item.charX) / 100) * width;
                 const cy = (Number(item.charY) / 100) * height;
@@ -2362,6 +2424,7 @@
                 const baseDomSize = item.charImage ? (isSm ? 80 : 64) : (isSm ? 64 : 56);
                 const cardSize = baseDomSize * charScale * scaleToExport;
                 const safeColor = /^#[0-9a-fA-F]{3,8}$/.test(item.color) ? item.color : '#e11d48';
+                const loadedCharImg = charImageMap.get(item.id) || null;
 
                 ctx.save();
                 ctx.translate(cx, cy);
@@ -2369,22 +2432,13 @@
                 ctx.shadowBlur = 10 * scaleToExport;
                 ctx.shadowOffsetY = 6 * scaleToExport;
 
-                let drewCustomImage = false;
-                if (item.charImage) {
-                    try {
-                        const img = await loadImageForCanvas(item.charImage);
-                        drawRoundRectPath(ctx, -cardSize / 2, -cardSize / 2, cardSize, cardSize, 12 * charScale * scaleToExport);
-                        ctx.save();
-                        ctx.clip();
-                        ctx.drawImage(img, -cardSize / 2, -cardSize / 2, cardSize, cardSize);
-                        ctx.restore();
-                        drewCustomImage = true;
-                    } catch (e) {
-                        drewCustomImage = false;
-                    }
-                }
-
-                if (!drewCustomImage) {
+                if (loadedCharImg) {
+                    drawRoundRectPath(ctx, -cardSize / 2, -cardSize / 2, cardSize, cardSize, 12 * charScale * scaleToExport);
+                    ctx.save();
+                    ctx.clip();
+                    ctx.drawImage(loadedCharImg, -cardSize / 2, -cardSize / 2, cardSize, cardSize);
+                    ctx.restore();
+                } else {
                     const radius = 16 * charScale * scaleToExport;
                     drawRoundRectPath(ctx, -cardSize / 2, -cardSize / 2, cardSize, cardSize, radius);
                     ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
@@ -2409,7 +2463,7 @@
 
             try {
                 const dataUrl = canvas.toDataURL('image/png');
-                if (isSmartphonePhotoDevice()) {
+                if (isMobile) {
                     openMobilePhotoSaveModal(dataUrl);
                 } else {
                     const filename = `commemorative_photo_${collectedList.length}of${stampsConfig.length}.png`;
@@ -2417,6 +2471,7 @@
                     showToast('success', `${filename} を保存しました！`);
                 }
             } catch (e) {
+                if (isMobile) closeModal('photo-save-modal');
                 showToast('error', '記念写真の保存に失敗しました');
             }
         }
@@ -2537,6 +2592,7 @@
             if (id === 'photo-save-modal') {
                 const modalImg = document.getElementById('photo-save-modal-img');
                 if (modalImg) modalImg.removeAttribute('src');
+                setMobilePhotoModalLoading(true);
             }
         }
 
