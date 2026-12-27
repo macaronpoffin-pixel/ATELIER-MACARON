@@ -111,7 +111,7 @@
             transform: translate(-50%, -36%) scale(calc(var(--char-scale, 1) * 0.92));
         }
 
-        /* エディット用プレビューのドラッグ可能キャラ */
+        /* エディット用プレビューのドラッグ可能キャラ（キャラ本体のみを基準にして中心を一致させる） */
         .editable-char {
             position: absolute;
             transform: translate(-50%, -50%) scale(var(--char-scale, 1));
@@ -131,6 +131,19 @@
 
         .editable-char.is-locked {
             cursor: not-allowed;
+        }
+
+        .editable-char-badge {
+            position: absolute;
+            top: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            margin-top: 4px;
+            pointer-events: none;
+        }
+
+        .editable-char.is-labels-hidden .editable-char-badge {
+            display: none;
         }
 
         @keyframes charPopIn {
@@ -478,10 +491,16 @@
                             現在のスタンプ総数: <strong id="edit-total-badge" class="text-orange-600">5</strong> 個 ／ 写真上のアイコンを直接ドラッグ（🔓時のみ移動・拡大縮小・重ね順変更可／枠外は切れます）
                         </p>
                     </div>
-                    <button id="btn-add-stamp-row" type="button"
-                            class="text-xs font-bold bg-orange-500 hover:bg-orange-600 text-white px-3 py-1.5 rounded-xl shadow-sm transition">
-                        ＋ スタンプを追加
-                    </button>
+                    <div class="flex items-center gap-1.5">
+                        <button id="btn-toggle-preview-labels" type="button"
+                                class="text-xs font-bold bg-amber-100 hover:bg-amber-200 text-amber-900 px-3 py-1.5 rounded-xl transition">
+                            🏷️ ラベル: ON
+                        </button>
+                        <button id="btn-add-stamp-row" type="button"
+                                class="text-xs font-bold bg-orange-500 hover:bg-orange-600 text-white px-3 py-1.5 rounded-xl shadow-sm transition">
+                            ＋ スタンプを追加
+                        </button>
+                    </div>
                 </div>
 
                 <!-- ライブプレビュー（アイコン直接ドラッグ＆はみ出しクリッピング確認エリア） -->
@@ -727,12 +746,13 @@
         ];
 
         const STORAGE_KEY = 'online_stamp_rally_v1';
-        const CUSTOM_CONFIG_KEY = 'online_stamp_rally_custom_format_v8';
+        const CUSTOM_CONFIG_KEY = 'online_stamp_rally_custom_format_v10';
         const MODAL_IDS = ['save-choice-modal', 'complete-modal', 'qr-modal', 'reset-modal'];
 
         let stampsConfig = cloneDefaultConfig();
         let bgConfig = { ...DEFAULT_BACKGROUND_CONFIG };
         let savedSheetUrl = '';
+        let showPreviewLabels = true;
         let collectedStamps = {};
         let isEditTabAllowed = false;
         let activeTab = 'rally';
@@ -801,7 +821,6 @@
                 return '';
             }
 
-            // ウェブ公開（単一タブCSVなど）の /d/e/.../pub 形式はそのまま利用
             if (/\/spreadsheets\/d\/e\/[a-zA-Z0-9-_]+\/pub/.test(parsed.pathname)) {
                 if (!parsed.searchParams.has('output')) {
                     parsed.searchParams.set('output', 'csv');
@@ -809,7 +828,6 @@
                 return parsed.toString();
             }
 
-            // 通常の編集・閲覧URL（/spreadsheets/d/<ID>/edit）からCSV出力URLを生成
             const sheetMatch = parsed.pathname.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
             if (sheetMatch && sheetMatch[1] && sheetMatch[1] !== 'e') {
                 const spreadsheetId = sheetMatch[1];
@@ -956,6 +974,7 @@
             loadStamps();
             applyBackgroundsToDom();
             updateConfigTexts();
+            updatePreviewLabelToggleButton();
             renderStampCard();
             renderPhotoStage();
             renderAdminPanel();
@@ -1000,6 +1019,7 @@
                 if (tabRally) {
                     tabRally.className = 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-black text-amber-900 hover:bg-amber-100/70 transition';
                 }
+                updatePreviewLabelToggleButton();
                 syncEditTextareaFromState();
                 renderEditStampsList();
                 renderEditPreviewStage();
@@ -1027,10 +1047,12 @@
                     stampsConfig = cloneDefaultConfig();
                     bgConfig = { ...DEFAULT_BACKGROUND_CONFIG };
                     savedSheetUrl = '';
+                    showPreviewLabels = true;
                     return;
                 }
                 const parsed = JSON.parse(raw);
                 savedSheetUrl = typeof parsed?.sheetUrl === 'string' ? parsed.sheetUrl : '';
+                showPreviewLabels = typeof parsed?.showPreviewLabels === 'boolean' ? parsed.showPreviewLabels : true;
                 if (parsed && Array.isArray(parsed.stamps) && parsed.stamps.length > 0) {
                     stampsConfig = parsed.stamps.map((s, idx) => normalizeStampItem(s, idx));
                     bgConfig = {
@@ -1045,6 +1067,7 @@
                 stampsConfig = cloneDefaultConfig();
                 bgConfig = { ...DEFAULT_BACKGROUND_CONFIG };
                 savedSheetUrl = '';
+                showPreviewLabels = true;
             }
         }
 
@@ -1060,6 +1083,9 @@
                         photoBgImage: sanitizeImageUrl(data.backgrounds?.photoBgImage || ''),
                         cardBgImage: sanitizeImageUrl(data.backgrounds?.cardBgImage || '')
                     };
+                    if (typeof data.showPreviewLabels === 'boolean') {
+                        showPreviewLabels = data.showPreviewLabels;
+                    }
                 }
             } catch (e) {
                 // stamps.json 未配置時はローカルまたはデフォルト設定を使用
@@ -1070,12 +1096,33 @@
             try {
                 localStorage.setItem(CUSTOM_CONFIG_KEY, JSON.stringify({
                     sheetUrl: savedSheetUrl,
+                    showPreviewLabels,
                     backgrounds: bgConfig,
                     stamps: stampsConfig
                 }));
             } catch (e) {
                 console.error('フォーマット設定の保存に失敗しました:', e);
             }
+        }
+
+        function updatePreviewLabelToggleButton() {
+            const btn = document.getElementById('btn-toggle-preview-labels');
+            if (!btn) return;
+            if (showPreviewLabels) {
+                btn.textContent = '🏷️ ラベル: ON';
+                btn.className = 'text-xs font-bold bg-amber-100 hover:bg-amber-200 text-amber-900 px-3 py-1.5 rounded-xl transition';
+            } else {
+                btn.textContent = '🏷️ ラベル: OFF';
+                btn.className = 'text-xs font-bold bg-slate-200 hover:bg-slate-300 text-slate-800 px-3 py-1.5 rounded-xl transition';
+            }
+        }
+
+        function togglePreviewLabels() {
+            showPreviewLabels = !showPreviewLabels;
+            saveFormatState();
+            updatePreviewLabelToggleButton();
+            renderEditPreviewStage();
+            showToast('success', showPreviewLabels ? 'プレビューの見出しラベルを表示しました' : 'プレビューの見出しラベルを非表示にしました');
         }
 
         function applyBackgroundsToDom() {
@@ -1364,9 +1411,10 @@
 
         function exportStampsJsonFile() {
             const payload = {
-                version: 8,
+                version: 10,
                 updatedAt: new Date().toISOString(),
                 sheetUrl: savedSheetUrl,
+                showPreviewLabels,
                 backgrounds: bgConfig,
                 stamps: stampsConfig
             };
@@ -1401,11 +1449,11 @@
         // ==========================================
         function createEditEmojiBox(emojiText, borderColor) {
             const box = document.createElement('div');
-            box.className = 'w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white/95 border-2 flex items-center justify-center shadow-md';
+            box.className = 'w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white/95 border-2 flex items-center justify-center shadow-md';
             box.style.borderColor = borderColor;
 
             const span = document.createElement('span');
-            span.className = 'text-2xl sm:text-3xl leading-none';
+            span.className = 'text-3xl sm:text-4xl leading-none';
             span.textContent = emojiText;
             box.appendChild(span);
             return box;
@@ -1420,7 +1468,7 @@
                 const isLocked = Boolean(item.locked);
                 const zVal = Number.isFinite(Number(item.charZ)) ? Number(item.charZ) : index + 1;
                 const charEl = document.createElement('div');
-                charEl.className = `editable-char ${isLocked ? 'is-locked' : 'is-unlocked'}`;
+                charEl.className = `editable-char ${isLocked ? 'is-locked' : 'is-unlocked'} ${showPreviewLabels ? '' : 'is-labels-hidden'}`;
                 charEl.dataset.dragIndex = String(index);
                 charEl.style.left = `${item.charX}%`;
                 charEl.style.top = `${item.charY}%`;
@@ -1431,28 +1479,24 @@
                 const lockBadge = isLocked ? ' 🔒' : '';
                 const customCharUrl = sanitizeImageUrl(item.charImage || '');
 
-                const visualWrapper = document.createElement('div');
-                visualWrapper.className = 'flex flex-col items-center';
-
                 if (customCharUrl) {
                     const img = document.createElement('img');
                     img.src = customCharUrl;
                     img.alt = item.charName;
-                    img.className = 'w-14 h-14 sm:w-16 sm:h-16 object-contain rounded-xl bg-white/80 shadow-md';
+                    img.className = 'w-16 h-16 sm:w-20 sm:h-20 object-contain rounded-xl';
                     img.onerror = () => {
                         img.replaceWith(createEditEmojiBox(item.charEmoji || item.icon, safeColor));
                     };
-                    visualWrapper.appendChild(img);
+                    charEl.appendChild(img);
                 } else {
-                    visualWrapper.appendChild(createEditEmojiBox(item.charEmoji || item.icon, safeColor));
+                    charEl.appendChild(createEditEmojiBox(item.charEmoji || item.icon, safeColor));
                 }
 
                 const badge = document.createElement('span');
-                badge.className = `mt-1 text-[10px] font-black ${isLocked ? 'bg-slate-800/80' : 'bg-amber-950/75'} text-white px-1.5 py-0.5 rounded-full whitespace-nowrap`;
+                badge.className = `editable-char-badge text-[10px] font-black ${isLocked ? 'bg-slate-800/80' : 'bg-amber-950/75'} text-white px-1.5 py-0.5 rounded-full whitespace-nowrap`;
                 badge.textContent = `#${item.id} ${item.charName} (z:${zVal})${lockBadge}`;
-                visualWrapper.appendChild(badge);
+                charEl.appendChild(badge);
 
-                charEl.appendChild(visualWrapper);
                 layer.appendChild(charEl);
             });
         }
@@ -2589,6 +2633,10 @@
             document.getElementById('tab-rally')?.addEventListener('click', () => switchMainTab('rally'));
             document.getElementById('tab-edit')?.addEventListener('click', () => switchMainTab('edit'));
 
+            document.getElementById('btn-toggle-preview-labels')?.addEventListener('click', () => {
+                togglePreviewLabels();
+            });
+
             document.getElementById('btn-load-sheet-url')?.addEventListener('click', () => {
                 const rawUrl = document.getElementById('edit-sheet-url')?.value || '';
                 loadCsvFromSpreadsheetUrl(rawUrl);
@@ -2629,6 +2677,8 @@
                 stampsConfig = cloneDefaultConfig();
                 bgConfig = { ...DEFAULT_BACKGROUND_CONFIG };
                 savedSheetUrl = '';
+                showPreviewLabels = true;
+                updatePreviewLabelToggleButton();
                 collectedStamps = sanitizeStampsData(collectedStamps);
                 saveStamps();
                 applyBackgroundsToDom();
