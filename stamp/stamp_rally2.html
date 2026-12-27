@@ -540,7 +540,7 @@
         </footer>
     </main>
 
-    <!-- 保存時：上書き／別名 選択モーダル -->
+    <!-- 保存時：上書き／別名 選択モーダル（JSON保存専用） -->
     <div id="save-choice-modal" class="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm hidden items-center justify-center p-4">
         <div class="bg-white rounded-3xl p-6 max-w-sm w-full text-center shadow-2xl border-2 border-amber-200 animate-modal-pop space-y-4">
             <div class="text-3xl">💾</div>
@@ -879,7 +879,7 @@
         }
 
         // ==========================================
-        // 保存ダイアログ（上書き / 別名）
+        // 保存ダイアログ（JSON保存専用：上書き / 別名）
         // ==========================================
         function suggestAliasName(defaultFilename) {
             const dotIdx = defaultFilename.lastIndexOf('.');
@@ -1435,14 +1435,9 @@
         function downloadSampleCsv() {
             const sampleText = buildCsvFromCurrentState();
             const blob = new Blob(['\uFEFF' + sampleText.replace(/\n/g, '\r\n')], { type: 'text/csv;charset=utf-8;' });
-            openSaveChoiceModal({
-                title: 'サンプルCSVの保存方法を選択',
-                defaultFilename: 'stamp_rally_format.csv',
-                onExecute: (filename, mode) => {
-                    triggerBlobOrDataUrlDownload({ blob }, filename);
-                    showToast('success', `${filename} を${mode === 'overwrite' ? '上書き' : '別名'}保存しました！`);
-                }
-            });
+            const filename = 'stamp_rally_format.csv';
+            triggerBlobOrDataUrlDownload({ blob }, filename);
+            showToast('success', `${filename} を保存しました！`);
         }
 
         // ==========================================
@@ -2377,15 +2372,9 @@
 
             try {
                 const dataUrl = canvas.toDataURL('image/png');
-                const defaultName = `commemorative_photo_${collectedList.length}of${stampsConfig.length}.png`;
-                openSaveChoiceModal({
-                    title: '記念写真の保存方法を選択',
-                    defaultFilename: defaultName,
-                    onExecute: (filename, mode) => {
-                        triggerBlobOrDataUrlDownload(dataUrl, filename);
-                        showToast('success', `${filename} を${mode === 'overwrite' ? '上書き' : '別名'}保存しました！`);
-                    }
-                });
+                const filename = `commemorative_photo_${collectedList.length}of${stampsConfig.length}.png`;
+                triggerBlobOrDataUrlDownload(dataUrl, filename);
+                showToast('success', `${filename} を保存しました！`);
             } catch (e) {
                 showToast('error', '記念写真の保存に失敗しました');
             }
@@ -2605,15 +2594,9 @@
                 return;
             }
 
-            const defaultName = currentQrStamp ? `stamp_${currentQrStamp.id}.png` : 'stamp_qr.png';
-            openSaveChoiceModal({
-                title: 'QRコード画像の保存方法を選択',
-                defaultFilename: defaultName,
-                onExecute: (filename, mode) => {
-                    triggerBlobOrDataUrlDownload(dataUrl, filename);
-                    showToast('success', `${filename} を${mode === 'overwrite' ? '上書き' : '別名'}保存しました！`);
-                }
-            });
+            const filename = currentQrStamp ? `stamp_${currentQrStamp.id}.png` : 'stamp_qr.png';
+            triggerBlobOrDataUrlDownload(dataUrl, filename);
+            showToast('success', `${filename} を保存しました！`);
         }
 
         // ==========================================
