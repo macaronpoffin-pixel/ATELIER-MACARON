@@ -56,7 +56,7 @@
       "charX": 32,
       "charY": 69,
       "charScale": 2,
-      "charZ": 13,
+      "charZ": 12,
       "locked": false
     },
     {
@@ -73,7 +73,7 @@
       "charX": 14,
       "charY": 69,
       "charScale": 1.35,
-      "charZ": 11,
+      "charZ": 13,
       "locked": false
     },
     {
@@ -90,7 +90,7 @@
       "charX": 8,
       "charY": 47,
       "charScale": 1,
-      "charZ": 12,
+      "charZ": 11,
       "locked": false
     },
     {
