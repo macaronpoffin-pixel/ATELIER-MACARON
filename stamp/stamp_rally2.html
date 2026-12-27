@@ -1227,7 +1227,15 @@
                     localStorage.setItem(SHEET_CACHE_KEY, SHEET_CSV_URL);
                     return true;
                 }
-                if (parsed.stamps.length === 0) throw new Error('スタンプ行がありません');
+                // シートが空（スタンプ行がない）なら、前回の内容は捨てて stamps.json か初期設定を使う
+                if (parsed.stamps.length === 0) {
+                    stampsConfig = cloneDefaultConfig();
+                    bgConfig = { ...DEFAULT_BACKGROUND_CONFIG };
+                    eventConfig = { ...DEFAULT_EVENT_CONFIG };
+                    localStorage.removeItem(CUSTOM_CONFIG_KEY);
+                    localStorage.removeItem(SHEET_CACHE_KEY);
+                    return false;
+                }
 
                 stampsConfig = parsed.stamps;
                 bgConfig = { ...parsed.backgrounds };
@@ -1431,7 +1439,7 @@
         function parseCsvWithImagesAndStamps(csvText) {
             const allRows = parseCsvText(csvText);
             if (allRows.length === 0) {
-                return { stamps: [], backgrounds: { ...DEFAULT_BACKGROUND_CONFIG } };
+                return { stamps: [], backgrounds: { ...DEFAULT_BACKGROUND_CONFIG }, event: normalizeEventConfig({}) };
             }
 
             const nextBg = { ...DEFAULT_BACKGROUND_CONFIG };
@@ -1454,7 +1462,7 @@
             });
 
             if (normalRows.length === 0) {
-                return { stamps: [], backgrounds: nextBg };
+                return { stamps: [], backgrounds: nextBg, event: normalizeEventConfig(eventRaw) };
             }
 
             const firstCellsLower = normalRows[0].map((c) => c.toLowerCase().replace(/\s+/g, ''));
