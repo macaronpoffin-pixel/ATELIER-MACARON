@@ -421,7 +421,7 @@
             </section>
 
             <!-- 主催者・テスト用ツールパネル -->
-            <section id="admin-panel-section" class="bg-[#fffdf9] border-2 border-amber-200/80 rounded-3xl p-5 sm:p-6 shadow-sm space-y-5">
+            <section id="admin-panel-section" class="hidden bg-[#fffdf9] border-2 border-amber-200/80 rounded-3xl p-5 sm:p-6 shadow-sm space-y-5">
                 <div class="flex items-center justify-between border-b border-amber-100 pb-3">
                     <h2 class="font-bold text-amber-900 text-sm sm:text-base flex items-center gap-2">
                         <span>🛠️</span> テスト用＆QRコード発行パネル
@@ -737,6 +737,8 @@
         // エディット画面表示用の専用番号（URL例: ?edit=2026）
         // ==========================================
         const EDIT_ACCESS_CODE = '2026';
+        // 運営テスト用（URL例: ?test=staff2026）。スタンプの記録を保存しない
+        const TEST_ACCESS_CODE = 'staff2026';
 
         // ==========================================
         // スタンプラリーの内容を読み込むスプレッドシート（ウェブに公開したCSVのURL）
@@ -854,6 +856,7 @@
         let showPreviewLabels = true;
         let collectedStamps = {};
         let isEditTabAllowed = false;
+        let isTestMode = false;
         let activeTab = 'rally';
         let toastTimer = null;
         let toastHideTimer = null;
@@ -924,6 +927,16 @@
             expired.forEach((id) => delete collectedStamps[id]);
             if (expired.length) saveStamps();
             return expired.length > 0;
+        }
+
+        // 開催期間外なら理由を返す（期間内は空文字）。終了が日付だけなら、その日の終わりまで有効
+        function getPeriodBlockMessage() {
+            const start = parseEventDate(eventConfig.startDate);
+            const end = parseEventDate(eventConfig.endDate);
+            const now = Date.now();
+            if (start && now < start.time) return '開催前のため、スタンプはまだ押せません';
+            if (end && now >= end.time + (end.hasTime ? 60000 : 86400000)) return '開催期間が終了したため、スタンプは押せません';
+            return '';
         }
 
         function cloneDefaultConfig() {
@@ -1170,6 +1183,10 @@
             const params = new URLSearchParams(window.location.search);
             const editParam = params.get('edit');
             isEditTabAllowed = Boolean(editParam && editParam === EDIT_ACCESS_CODE);
+            isTestMode = params.get('test') === TEST_ACCESS_CODE;
+            document.getElementById('admin-panel-section')?.classList.toggle('hidden', !isEditTabAllowed && !isTestMode);
+            const footer = document.querySelector('footer');
+            if (isTestMode && footer) footer.textContent = 'テストモード：スタンプの記録は保存されません';
 
             const tabsNav = document.getElementById('edit-mode-tabs');
             if (isEditTabAllowed && tabsNav) {
@@ -2051,6 +2068,10 @@
         }
 
         function loadStamps() {
+            if (isTestMode) {
+                collectedStamps = {};
+                return;
+            }
             try {
                 const raw = localStorage.getItem(STORAGE_KEY);
                 if (!raw) {
@@ -2072,6 +2093,7 @@
         }
 
         function saveStamps() {
+            if (isTestMode) return;
             try {
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(collectedStamps));
             } catch (e) {
@@ -2234,6 +2256,15 @@
             }
 
             purgeExpiredStamps();
+
+            const blockMessage = getPeriodBlockMessage();
+            if (blockMessage && !isEditTabAllowed && !isTestMode) {
+                renderStampCard();
+                renderPhotoStage();
+                renderAdminPanel();
+                showToast('warning', blockMessage);
+                return;
+            }
 
             if (collectedStamps[config.id]) {
                 showToast('warning', `「${config.name}」のスタンプはすでに取得済みです！`);
@@ -2711,7 +2742,10 @@
         function getStampUrl(id, keepEdit = false) {
             const url = new URL(window.location.href);
             // QRコードやコピーしたURLには、エディット番号を含めない
-            if (!keepEdit) url.searchParams.delete('edit');
+            if (!keepEdit) {
+                url.searchParams.delete('edit');
+                url.searchParams.delete('test');
+            }
             url.searchParams.set('stamp', id);
             return url.toString();
         }
