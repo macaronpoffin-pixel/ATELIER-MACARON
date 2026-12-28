@@ -739,6 +739,9 @@
         const EDIT_ACCESS_CODE = '2026';
         // 運営テスト用（URL例: ?test=staff2026）。スタンプの記録を保存しない
         const TEST_ACCESS_CODE = 'staff2026';
+        // 派生プロパティ：テスト用パネルから「コピー」「QR」を除外した表示パターン
+        // URL例: ?test=staff2026_noqr または ?test=staff2026&noqr=1
+        const TEST_NO_QR_ACCESS_CODE = `${TEST_ACCESS_CODE}_noqr`;
 
         // ==========================================
         // スタンプラリーの内容を読み込むスプレッドシート（ウェブに公開したCSVのURL）
@@ -857,6 +860,7 @@
         let collectedStamps = {};
         let isEditTabAllowed = false;
         let isTestMode = false;
+        let isTestNoQrMode = false;
         let activeTab = 'rally';
         let toastTimer = null;
         let toastHideTimer = null;
@@ -1182,8 +1186,13 @@
         function checkEditAccessFromUrl() {
             const params = new URLSearchParams(window.location.search);
             const editParam = params.get('edit');
+            const testParam = params.get('test');
+            const noQrFlag = params.get('noqr') === '1' || params.get('hideQr') === '1';
+
             isEditTabAllowed = Boolean(editParam && editParam === EDIT_ACCESS_CODE);
-            isTestMode = params.get('test') === TEST_ACCESS_CODE;
+            isTestNoQrMode = testParam === TEST_NO_QR_ACCESS_CODE || (testParam === TEST_ACCESS_CODE && noQrFlag);
+            isTestMode = testParam === TEST_ACCESS_CODE || isTestNoQrMode;
+
             document.getElementById('admin-panel-section')?.classList.toggle('hidden', !isEditTabAllowed && !isTestMode);
             const footer = document.querySelector('footer');
             if (isTestMode && footer) footer.textContent = 'テストモード：スタンプの記録は保存されません';
@@ -2741,10 +2750,12 @@
         // ==========================================
         function getStampUrl(id, keepEdit = false) {
             const url = new URL(window.location.href);
-            // QRコードやコピーしたURLには、エディット番号を含めない
+            // QRコードやコピーしたURLには、エディット番号やテスト用パラメータを含めない
             if (!keepEdit) {
                 url.searchParams.delete('edit');
                 url.searchParams.delete('test');
+                url.searchParams.delete('noqr');
+                url.searchParams.delete('hideQr');
             }
             url.searchParams.set('stamp', id);
             return url.toString();
@@ -2759,18 +2770,14 @@
                 const row = document.createElement('div');
                 row.className = 'flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 p-2.5 rounded-2xl bg-amber-50/70 border border-amber-100';
 
-                row.innerHTML = `
-                    <div class="flex items-center gap-2 min-w-0">
-                        <span class="text-lg">${escapeHtml(item.icon)}</span>
-                        <div class="leading-tight">
-                            <div class="text-xs sm:text-sm font-bold text-amber-900 flex items-center gap-1.5">
-                                <span>No.${escapeHtml(item.id)} ${escapeHtml(item.name)}</span>
-                                ${isCollected ? '<span class="text-[10px] bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded-full">取得済</span>' : ''}
-                            </div>
-                            <div class="text-[10px] text-amber-700/70 font-mono">?stamp=${encodeURIComponent(item.id)}</div>
-                        </div>
-                    </div>
-                    <div class="flex items-center gap-1.5 w-full sm:w-auto justify-end">
+                const actionButtons = isTestNoQrMode
+                    ? `
+                        <button type="button" data-action="simulate" data-id="${escapeHtml(item.id)}"
+                                class="flex-1 sm:flex-none text-xs font-bold px-3 py-2 rounded-xl transition active:scale-95 ${isCollected ? 'bg-amber-200/80 text-amber-900 hover:bg-amber-200' : 'bg-orange-500 text-white hover:bg-orange-600 shadow-sm'}">
+                            URLを踏む
+                        </button>
+                    `
+                    : `
                         <button type="button" data-action="simulate" data-id="${escapeHtml(item.id)}"
                                 class="flex-1 sm:flex-none text-xs font-bold px-3 py-2 rounded-xl transition active:scale-95 ${isCollected ? 'bg-amber-200/80 text-amber-900 hover:bg-amber-200' : 'bg-orange-500 text-white hover:bg-orange-600 shadow-sm'}">
                             URLを踏む
@@ -2783,6 +2790,21 @@
                                 class="text-xs font-bold bg-white hover:bg-amber-100 text-amber-900 border border-amber-200 px-2.5 py-2 rounded-xl transition">
                             QR
                         </button>
+                    `;
+
+                row.innerHTML = `
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="text-lg">${escapeHtml(item.icon)}</span>
+                        <div class="leading-tight">
+                            <div class="text-xs sm:text-sm font-bold text-amber-900 flex items-center gap-1.5">
+                                <span>No.${escapeHtml(item.id)} ${escapeHtml(item.name)}</span>
+                                ${isCollected ? '<span class="text-[10px] bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded-full">取得済</span>' : ''}
+                            </div>
+                            <div class="text-[10px] text-amber-700/70 font-mono">?stamp=${encodeURIComponent(item.id)}</div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1.5 w-full sm:w-auto justify-end">
+                        ${actionButtons}
                     </div>
                 `;
                 fragment.appendChild(row);
