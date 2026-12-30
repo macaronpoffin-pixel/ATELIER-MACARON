@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>黒ねこ GLB ビューアー</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      overflow: hidden;
+      background-color: #eceff4;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    #canvas-container {
+      width: 100vw;
+      height: 100vh;
+    }
+
+    #controls {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 10px;
+      padding: 10px 14px;
+      background: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(8px);
+      border-radius: 999px;
+      box-shadow: 0 4px 16px rgba(58, 53, 63, 0.12);
+    }
+
+    button {
+      border: none;
+      padding: 8px 18px;
+      border-radius: 999px;
+      background: #e5e9f0;
+      color: #3a353f;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s, color 0.2s, transform 0.1s;
+    }
+
+    button:hover {
+      background: #d8dee9;
+    }
+
+    button.active {
+      background: #3a353f;
+      color: #ffffff;
+    }
+
+    button:active {
+      transform: scale(0.96);
+    }
+
+    #status {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.85);
+      color: #3a353f;
+      font-size: 13px;
+      box-shadow: 0 2px 10px rgba(58, 53, 63, 0.08);
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  <div id="status">cat.glb を読み込み中...</div>
+
+  <div id="controls">
+    <button data-anim="idle" class="active">idle</button>
+    <button data-anim="walk">walk</button>
+    <button data-anim="sleep">sleep</button>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+    const container = document.getElementById('canvas-container');
+    const statusEl = document.getElementById('status');
+    const buttons = document.querySelectorAll('#controls button');
+
+    // シーン（明るいパステルグレー）
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xeceff4);
+
+    // カメラ
+    const camera = new THREE.PerspectiveCamera(
+      40,
+      window.innerWidth / window.innerHeight,
+      0.05,
+      100
+    );
+    camera.position.set(0, 1.2, 3.2);
+
+    // レンダラー
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.1;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    // OrbitControls（マウス回転・ズーム）
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.target.set(0, 0.5, 0);
+    controls.update();
+
+    // ライティング設定（ダークチャコールの毛色が潰れない構成）
+    // 1. HemisphereLight（空：やわらかい白、地面：淡いウォームグレー）
+    const hemiLight = new THREE.HemisphereLight(0xf8f9ff, 0xded6dc, 1.2);
+    hemiLight.position.set(0, 10, 0);
+    scene.add(hemiLight);
+
+    // 2. ソフトなメイン DirectionalLight
+    const dirLight = new THREE.DirectionalLight(0xfffaf5, 1.5);
+    dirLight.position.set(3, 5, 4);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.set(1024, 1024);
+    dirLight.shadow.bias = -0.0005;
+    dirLight.shadow.radius = 4;
+    scene.add(dirLight);
+
+    // 3. 薄いピンク系のバウンス光（環境光 + 反対側からのリム/フィル補助）
+    const pinkAmbient = new THREE.AmbientLight(0xffd6e0, 0.45);
+    scene.add(pinkAmbient);
+
+    const pinkBounceLight = new THREE.DirectionalLight(0xffc9d6, 0.65);
+    pinkBounceLight.position.set(-3, -1, -2);
+    scene.add(pinkBounceLight);
+
+    // アニメーション管理
+    let mixer = null;
+    const actions = {};
+    let currentAction = null;
+
+    function playAnimation(name) {
+      const nextAction = actions[name];
+      if (!nextAction) {
+        statusEl.textContent = `アニメーション "${name}" が見つかりません`;
+        statusEl.style.display = 'block';
+        return;
+      }
+
+      if (currentAction && currentAction !== nextAction) {
+        nextAction.reset();
+        nextAction.play();
+        currentAction.crossFadeTo(nextAction, 0.3, true);
+      } else if (!currentAction) {
+        nextAction.reset().play();
+      }
+
+      currentAction = nextAction;
+      statusEl.style.display = 'none';
+
+      buttons.forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.anim === name);
+      });
+    }
+
+    buttons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        playAnimation(btn.dataset.anim);
+      });
+    });
+
+    // cat.glb の読み込み
+    const loader = new GLTFLoader();
+    loader.load(
+      './cat.glb',
+      (gltf) => {
+        const model = gltf.scene;
+
+        // モデルを中央に配置し、カメラの注視点をモデルの高さ中心に合わせる
+        const box = new THREE.Box3().setFromObject(model);
+        const center = box.getCenter(new THREE.Vector3());
+        const size = box.getSize(new THREE.Vector3());
+
+        model.position.x -= center.x;
+        model.position.z -= center.z;
+        model.position.y -= box.min.y;
+
+        model.traverse((obj) => {
+          if (obj.isMesh) {
+            obj.castShadow = true;
+            obj.receiveShadow = true;
+          }
+        });
+
+        scene.add(model);
+
+        const maxDim = Math.max(size.x, size.y, size.z);
+        const targetY = size.y * 0.5;
+        controls.target.set(0, targetY, 0);
+        camera.position.set(0, targetY + maxDim * 0.3, maxDim * 2.2);
+        controls.update();
+
+        // アニメーションクリップの登録
+        if (gltf.animations && gltf.animations.length > 0) {
+          mixer = new THREE.AnimationMixer(model);
+          gltf.animations.forEach((clip) => {
+            const key = clip.name.toLowerCase();
+            if (key.includes('idle')) actions.idle = mixer.clipAction(clip);
+            else if (key.includes('walk')) actions.walk = mixer.clipAction(clip);
+            else if (key.includes('sleep')) actions.sleep = mixer.clipAction(clip);
+            // 完全一致名もそのまま登録
+            actions[clip.name] = mixer.clipAction(clip);
+          });
+
+          if (actions.idle) {
+            playAnimation('idle');
+          } else {
+            const firstKey = gltf.animations[0].name;
+            playAnimation(firstKey);
+          }
+        } else {
+          statusEl.textContent = 'モデル読み込み完了（アニメーションなし）';
+        }
+      },
+      undefined,
+      (error) => {
+        console.error('cat.glb の読み込みに失敗しました:', error);
+        statusEl.textContent = 'cat.glb の読み込みに失敗しました（同じフォルダに配置し、ローカルサーバーで開いてください）';
+      }
+    );
+
+    // リサイズ対応
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // 描画ループ
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const delta = clock.getDelta();
+      if (mixer) mixer.update(delta);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
