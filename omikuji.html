@@ -168,16 +168,19 @@
             pointer-events: none;
         }
 
-        /* ルビのバランス調整（控えめなサイズ＆文言の下に表示） */
+        /* ルビのバランス調整（控えめなサイズ＆文言の下中央に表示） */
         ruby {
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
             ruby-position: under;
         }
         ruby rt {
-            display: block;
+            display: static;
             margin-top: 2px;
             font-size: 12px;
             font-weight: 400;
-            letter-spacing: 0.15em;
+            letter-spacing: 0.35em;
             color: #9E7C9B;
             line-height: 1.4;
         }
@@ -187,6 +190,15 @@
             line-height: 1.9;
             word-break: keep-all;
             overflow-wrap: anywhere;
+        }
+
+        /* 開運の色のフラットな丸い見本 */
+        .color-swatch {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border-radius: 9999px;
+            flex-shrink: 0;
         }
 
         /* 浮遊する背景装飾のアニメーション */
@@ -215,6 +227,15 @@
         /* ===== おみくじの配色（紅の飾り紐。外の線は1重） ===== */
         #result-view .k-ribbon [fill="#9E7C9B"] { fill: #C42B33; }
         #result-view .k-ribbon [stroke="#9E7C9B"] { stroke: #C42B33; }
+
+        /* 柚吉：水色の飾り紐 */
+        #result-view.kuji-rank-柚吉 .k-ribbon [fill="#9E7C9B"] { fill: #5BB8DC; }
+        #result-view.kuji-rank-柚吉 .k-ribbon [stroke="#9E7C9B"] { stroke: #5BB8DC; }
+
+        /* 瑞吉：桃色の飾り紐 */
+        #result-view.kuji-rank-瑞吉 .k-ribbon [fill="#9E7C9B"] { fill: #EB7A9D; }
+        #result-view.kuji-rank-瑞吉 .k-ribbon [stroke="#9E7C9B"] { stroke: #EB7A9D; }
+
         #result-view .wafu-frame::before { border-color: #C42B33; opacity: 0.6; }
 
         /* 1番くじ：金の線と淡い金色の地 */
@@ -491,7 +512,10 @@
                     </div>
                     <div class="k-box bg-[#FDF6E9] p-3 rounded border border-[#E5C198]/70">
                         <div class="k-sub text-[#9E7C9B] font-semibold tracking-wider mb-1">開運の色</div>
-                        <div id="res-color" class="font-bold text-[#4A3B32]"></div>
+                        <div class="flex items-center justify-center gap-2 font-bold text-[#4A3B32]">
+                            <span id="res-color-swatch" class="color-swatch" aria-hidden="true"></span>
+                            <span id="res-color"></span>
+                        </div>
                     </div>
                 </div>
 
@@ -529,7 +553,8 @@
                         money: "思わぬ臨時収入や、嬉しい恵みがありそうです。",
                         health: "気力・体力ともに充実。何事も前向きに取り組めます。",
                         item: "金箔の付いた小物",
-                        luckyColor: "茜色（あかねいろ）"
+                        luckyColor: "茜色（あかねいろ）",
+                        luckyColorHex: "#B7282E"
                     },
                     {
                         wakaLines: ["朝霧を 晴らす日輪 高らかに", "行く手照らすよ 黄金の道"],
@@ -539,7 +564,8 @@
                         money: "巡りが良く、価値あるものとの出会いがあります。",
                         health: "軽やかな足取りで過ごせる日。深呼吸を忘れずに。",
                         item: "真鍮の鍵・チャーム",
-                        luckyColor: "山吹色（やまぶきいろ）"
+                        luckyColor: "山吹色（やまぶきいろ）",
+                        luckyColorHex: "#F8B500"
                     },
                     {
                         wakaLines: ["満開の 花の下にて 吹く風も", "追い風となり 船は進むよ"],
@@ -549,7 +575,8 @@
                         money: "実り多き日。人への気配りが福を呼び込みます。",
                         health: "体調も上向き。美味しい食事で英気を養いましょう。",
                         item: "紅白の組紐",
-                        luckyColor: "朱色（しゅいろ）"
+                        luckyColor: "朱色（しゅいろ）",
+                        luckyColorHex: "#EB6101"
                     }
                 ]
             },
@@ -567,7 +594,8 @@
                         money: "香りや癒やしへの投資が、巡り巡って良い運気に。",
                         health: "心身の巡りが整う日。温かい飲み物でさらに吉。",
                         item: "柚子の香りのお香・入浴剤",
-                        luckyColor: "柚子色（ゆずいろ）"
+                        luckyColor: "柚子色（ゆずいろ）",
+                        luckyColorHex: "#E8C547"
                     },
                     {
                         wakaLines: ["黄金色の 実は枝たわわ ほろ苦さ", "甘さに変わる 恵みの刻よ"],
@@ -577,7 +605,8 @@
                         money: "小さな福が重なり、気持ちにもゆとりが生まれます。",
                         health: "呼吸が深まり、穏やかな活力が満ちる一日。",
                         item: "柑橘系のキャンディ・お茶",
-                        luckyColor: "檸檬色（れもんいろ）"
+                        luckyColor: "檸檬色（れもんいろ）",
+                        luckyColorHex: "#F5E56B"
                     }
                 ]
             },
@@ -594,7 +623,8 @@
                         money: "収支のバランスが整う時。計画的な貯蓄が吉。",
                         health: "規則正しい生活を心がければ、健やかに過ごせます。",
                         item: "温かい緑茶・急須",
-                        luckyColor: "生成り色（きなりいろ）"
+                        luckyColor: "生成り色（きなりいろ）",
+                        luckyColorHex: "#F3E5AB"
                     },
                     {
                         wakaLines: ["川面の 揺らぐ光の 粒ごとに", "確かな希望 宿る朝かな"],
@@ -604,7 +634,8 @@
                         money: "必要な出費と節約のメリハリが上手につく時。",
                         health: "適度な散歩が気分転換に。肩の力を抜いて吉。",
                         item: "陶器の湯呑み",
-                        luckyColor: "藍鼠（あいねず）"
+                        luckyColor: "藍鼠（あいねず）",
+                        luckyColorHex: "#6C848D"
                     },
                     {
                         wakaLines: ["梢より こぼれる木漏れ日 受け止めて", "今日の歩幅で 前へ進まん"],
@@ -614,7 +645,8 @@
                         money: "長期的な視点での買い物が満足度を高めます。",
                         health: "睡眠の質を整えることで、翌日の冴えが変わります。",
                         item: "綿麻の巾着",
-                        luckyColor: "萌黄（もえぎ）"
+                        luckyColor: "萌黄（もえぎ）",
+                        luckyColorHex: "#93B857"
                     }
                 ]
             },
@@ -631,8 +663,9 @@
                         study: "新しい視点が開け、学びの楽しさを実感できそう。",
                         money: "清らかな流れが生まれ、健やかな実りにつながります。",
                         health: "瑞々しい気力に満ちる日。朝の光と水を大切に。",
-                        item: "翡翠や緑の石のアクセサリー",
-                        luckyColor: "瑞緑（みずみどり）"
+                        item: "牡丹の花の髪飾り・小物",
+                        luckyColor: "牡丹色（ぼたんいろ）",
+                        luckyColorHex: "#E7609E"
                     },
                     {
                         wakaLines: ["朝露に 映る空色 澄みきって", "めでたき縁 結ぶ一日"],
@@ -641,8 +674,9 @@
                         study: "大切な要点をすっと掴める、冴えた一日になりそう。",
                         money: "無理のない巡りが続き、安心感をもたらします。",
                         health: "心と体のバランスが整い、すっきり過ごせる時。",
-                        item: "青磁の小皿・器",
-                        luckyColor: "青磁色（せいじいろ）"
+                        item: "珊瑚色のリボン・小物",
+                        luckyColor: "珊瑚色（さんごいろ）",
+                        luckyColorHex: "#F58A9E"
                     }
                 ]
             },
@@ -659,7 +693,8 @@
                         money: "無駄遣いを控えることで、後々大きな余裕に。",
                         health: "少し疲れが出やすい時。夜はゆっくり温まりましょう。",
                         item: "和紙のハンカチ",
-                        luckyColor: "藤紫（ふじむらさき）"
+                        luckyColor: "藤紫（ふじむらさき）",
+                        luckyColorHex: "#A595C8"
                     },
                     {
                         wakaLines: ["軒先に 訪れる鳥 告げる声", "ささやかな福 運んでくるよ"],
@@ -669,7 +704,8 @@
                         money: "クーポンやポイントなど、細やかなお得が味方に。",
                         health: "水分補給とこまめな休憩で、心地よく過ごせます。",
                         item: "ガラスの箸置き・小皿",
-                        luckyColor: "桜色（さくらいろ）"
+                        luckyColor: "桜色（さくらいろ）",
+                        luckyColorHex: "#F6C8CE"
                     },
                     {
                         wakaLines: ["夕凪の 静けさの中 ほのかにも", "灯る明かりに ほっと息つく"],
@@ -679,7 +715,8 @@
                         money: "衝動的な出費より、長く使える日用品が吉。",
                         health: "目元や首元を温めると、一日の疲れが和らぎます。",
                         item: "鈴の付いたストラップ",
-                        luckyColor: "浅葱色（あさぎいろ）"
+                        luckyColor: "浅葱色（あさぎいろ）",
+                        luckyColorHex: "#55A6B3"
                     }
                 ]
             },
@@ -696,7 +733,8 @@
                         money: "大きな変動はありません。堅実な日々を大切に。",
                         health: "ストレッチや深呼吸で、心の緊張をほぐすと吉。",
                         item: "お香・アロマ",
-                        luckyColor: "薄紅（うすべに）"
+                        luckyColor: "薄紅（うすべに）",
+                        luckyColorHex: "#E88B9A"
                     },
                     {
                         wakaLines: ["旅立ちの 荷を調えて 待つ刻に", "静かな風が 背中を押すよ"],
@@ -706,7 +744,8 @@
                         money: "財布の中をすっきり整えると、金運も落ち着きます。",
                         health: "姿勢を意識して座るだけでも、気分が整いやすい日。",
                         item: "文庫本のカバー",
-                        luckyColor: "葡萄色（えびいろ）"
+                        luckyColor: "葡萄色（えびいろ）",
+                        luckyColorHex: "#6D3B5E"
                     },
                     {
                         wakaLines: ["月影の 映す水面に 揺れる灯", "焦らず待てば 夜は明けるなり"],
@@ -716,7 +755,8 @@
                         money: "予算を決めてから出かけると、気持ちよく使えます。",
                         health: "夜更かしを控えて、穏やかな眠りを大切に。",
                         item: "ハーブティー",
-                        luckyColor: "撫子色（なでしこいろ）"
+                        luckyColor: "撫子色（なでしこいろ）",
+                        luckyColorHex: "#EFA4B8"
                     }
                 ]
             },
@@ -733,7 +773,8 @@
                         money: "衝動買いに注意。本当に必要なものを見極めましょう。",
                         health: "冷えに気をつけて、温かい食事を摂るようにしましょう。",
                         item: "木製のしおり",
-                        luckyColor: "シャンパンゴールド"
+                        luckyColor: "シャンパンゴールド",
+                        luckyColorHex: "#E6CFA0"
                     },
                     {
                         wakaLines: ["凍てつくも 土の下では 根が伸びる", "春を待つ日の 力ためんと"],
@@ -743,7 +784,8 @@
                         money: "サブスクや固定費の見直しに良いタイミングです。",
                         health: "足元を冷やさない工夫を。靴下やひざ掛けが味方に。",
                         item: "木の匙・カトラリー",
-                        luckyColor: "琥珀色（こはくいろ）"
+                        luckyColor: "琥珀色（こはくいろ）",
+                        luckyColorHex: "#C87D28"
                     },
                     {
                         wakaLines: ["薄氷の 溶ける音聞く 早春に", "静かに整う 心の景色"],
@@ -753,7 +795,8 @@
                         money: "見栄や勢いでの買い物は控え、手持ちを活かして吉。",
                         health: "温かいスープや汁物で、内側からほっと温まって。",
                         item: "竹製の小物入れ",
-                        luckyColor: "砂色（すないろ）"
+                        luckyColor: "砂色（すないろ）",
+                        luckyColorHex: "#C8B89A"
                     }
                 ]
             },
@@ -770,7 +813,8 @@
                         money: "大きな出費は控え、節約と整理を心がけて吉。",
                         health: "睡眠不足に注意。早めに休んで体力を回復させて。",
                         item: "温かい白湯",
-                        luckyColor: "墨色（すみいろ）"
+                        luckyColor: "墨色（すみいろ）",
+                        luckyColorHex: "#3B393D"
                     },
                     {
                         wakaLines: ["霧深き 山道ゆえに 立ち止まり", "息を整えて 晴れ間待つなり"],
@@ -780,7 +824,8 @@
                         money: "財布や持ち物の管理をいつも以上に丁寧に。",
                         health: "無理な予定を詰め込まず、休息を最優先にしましょう。",
                         item: "塩の入ったお守り・小袋",
-                        luckyColor: "鈍色（にびいろ）"
+                        luckyColor: "鈍色（にびいろ）",
+                        luckyColorHex: "#6D6E71"
                     },
                     {
                         wakaLines: ["向かい風 吹く日は深く 頭垂れ", "嵐過ぎゆく 時を静待つ"],
@@ -790,7 +835,8 @@
                         money: "賭け事や気まぐれな買い物は控えて吉。",
                         health: "胃腸を労わる優しい食事で、体をいたわってあげて。",
                         item: "無地の白いハンカチ",
-                        luckyColor: "鼠色（ねずみいろ）"
+                        luckyColor: "鼠色（ねずみいろ）",
+                        luckyColorHex: "#949495"
                     }
                 ]
             }
@@ -945,12 +991,16 @@
             document.getElementById('res-health').textContent = result.health;
             document.getElementById('res-item').textContent = result.item;
             document.getElementById('res-color').textContent = result.luckyColor;
+            document.getElementById('res-color-swatch').style.backgroundColor = result.luckyColorHex || '#E5C198';
 
             document.getElementById('start-view').classList.add('hidden');
             const resultView = document.getElementById('result-view');
             resultView.classList.remove('hidden');
-            resultView.classList.remove('kuji-first', 'kuji-again');
+            resultView.classList.remove('kuji-first', 'kuji-again', 'kuji-rank-柚吉', 'kuji-rank-瑞吉');
             resultView.classList.add('unfold-anim', isFirst ? 'kuji-first' : 'kuji-again');
+            if (result.rank === '柚吉' || result.rank === '瑞吉') {
+                resultView.classList.add(`kuji-rank-${result.rank}`);
+            }
             document.getElementById('result-caption').textContent =
                 isFirst ? "本日はじめてのおみくじ" : "本日のおみくじ";
 
@@ -973,7 +1023,7 @@
             const resultView = document.getElementById('result-view');
 
             resultView.classList.add('hidden');
-            resultView.classList.remove('unfold-anim');
+            resultView.classList.remove('unfold-anim', 'kuji-rank-柚吉', 'kuji-rank-瑞吉');
             document.getElementById('start-view').classList.remove('hidden');
 
             refreshStartView();
@@ -995,7 +1045,7 @@
 
         const baseConfettiColors = ['#E5C198', '#D9B082', '#C9A03D', '#C42B33', '#E6B3B6', '#FFFAF2'];
         const yuzuConfettiColors = [...baseConfettiColors, '#7EC8E3', '#A3DCF0', '#8FD3E8'];
-        const mizuConfettiColors = [...baseConfettiColors, '#F4A7B9', '#E6B3B6', '#F8C3D0'];
+        const mizuConfettiColors = [...baseConfettiColors, '#FF8FA3', '#F48FB1', '#FFADC6'];
 
         function getConfettiColors(rank) {
             if (rank === '柚吉') return yuzuConfettiColors;
