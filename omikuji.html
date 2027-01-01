@@ -272,6 +272,13 @@
             color: #fff;
             font-weight: 700;
         }
+.inset-8{inset:2rem}
+.inset-10{inset:2.5rem}
+.top-2{top:0.5rem}
+.mt-8{margin-top:2rem}
+.mb-10{margin-bottom:2.5rem}
+.top-0{top:0}
+
     </style>
     <!-- レイアウト用CSS（Tailwindで使っていたクラス分） -->
     <style>
@@ -327,9 +334,10 @@
         .mb-5{margin-bottom:1.25rem}
         .mb-6{margin-bottom:1.5rem}
         .mb-7{margin-bottom:1.75rem}
+        .mb-8{margin-bottom:2rem}
         .mt-1{margin-top:0.25rem}
-        .mt-10{margin-top:2.5rem}
         .mt-6{margin-top:1.5rem}
+        .mt-10{margin-top:2.5rem}
         .mt-auto{margin-top:auto}
         .block{display:block}
         .inline-flex{display:inline-flex}
@@ -461,6 +469,8 @@
         .md\:left-28{left:7rem}
         .md\:right-16{right:4rem}
         .md\:right-24{right:6rem}
+        .md\:mb-4{margin-bottom:1rem}
+        .md\:mb-9{margin-bottom:2.25rem}
         .md\:mb-14{margin-bottom:3.5rem}
         .md\:mb-8{margin-bottom:2rem}
         .md\:h-14{height:3.5rem}
@@ -475,6 +485,7 @@
         .md\:w-80{width:20rem}
         .md\:w-96{width:24rem}
         .md\:p-8{padding:2rem}
+        .md\:py-6{padding-top:1.5rem;padding-bottom:1.5rem}
         .md\:py-12{padding-top:3rem;padding-bottom:3rem}
         .md\:text-4xl{font-size:2.25rem;line-height:2.5rem}
         .md\:text-6xl{font-size:3.75rem;line-height:1}
@@ -600,78 +611,100 @@
     </div>
 
     <!-- メインコンテンツ -->
-    <main class="relative z-10 flex-grow flex flex-col items-center justify-center px-4 py-8 md:py-12">
+    <main class="relative z-10 flex-grow flex flex-col items-center justify-center px-4 py-4 md:py-6">
         
         <!-- タイトル -->
-        <div class="text-center mb-6 md:mb-8">
+        <div class="text-center mb-3 md:mb-4">
             <p id="test-badge" class="hidden text-xs font-bold text-[#A82026] mb-2">テストモード（回数は保存されません）</p>
-            <div class="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-[#FFFAF2]/80 border border-[#E5C198] shadow-sm mb-2">
-                <span class="w-1.5 h-1.5 rounded-full bg-[#C42B33]"></span>
+            <div class="inline-flex items-center ">
+                <svg class="shrink-0" style="width:15px;height:15px" viewBox="0 0 100 100" aria-hidden="true">
+                    <g transform="translate(50,50)">
+                        <circle cx="0" cy="-24" r="18" fill="#9E7C9B"/>
+                        <circle cx="22.8" cy="-7.4" r="18" fill="#9E7C9B"/>
+                        <circle cx="14.1" cy="19.4" r="18" fill="#9E7C9B"/>
+                        <circle cx="-14.1" cy="19.4" r="18" fill="#9E7C9B"/>
+                        <circle cx="-22.8" cy="-7.4" r="18" fill="#9E7C9B"/>
+                        <circle cx="0" cy="0" r="12" fill="#9E7C9B"/>
+                    </g>
+                </svg>
                 <span class="text-xs md:text-sm tracking-[0.25em] text-[#9E7C9B] font-semibold">ルーガルーみくじ</span>
-                <span class="w-1.5 h-1.5 rounded-full bg-[#C42B33]"></span>
+                <svg class="shrink-0" style="width:15px;height:15px" viewBox="0 0 100 100" aria-hidden="true">
+                    <g transform="translate(50,50)">
+                        <circle cx="0" cy="-24" r="18" fill="#9E7C9B"/>
+                        <circle cx="22.8" cy="-7.4" r="18" fill="#9E7C9B"/>
+                        <circle cx="14.1" cy="19.4" r="18" fill="#9E7C9B"/>
+                        <circle cx="-14.1" cy="19.4" r="18" fill="#9E7C9B"/>
+                        <circle cx="-22.8" cy="-7.4" r="18" fill="#9E7C9B"/>
+                        <circle cx="0" cy="0" r="12" fill="#9E7C9B"/>
+                    </g>
+                </svg>
             </div>
             <h1 class="text-3xl md:text-4xl font-bold tracking-[0.15em] text-[#A82026] drop-shadow-sm">
                 本日の運勢
             </h1>
         </div>
 
-        <!-- 初期画面：六角柱の木製おみくじ筒 & 菱形装飾 -->
-        <section id="start-view" class="w-full max-w-md flex flex-col items-center">
-            <div class="relative w-72 h-72 md:w-80 md:h-80 flex items-center justify-center mt-10 mb-12 md:mb-14">
-                <div class="absolute inset-4 bg-[#FFFAF2]/90 border-2 border-[#E5C198] transform rotate-45 shadow-lg"></div>
-                <div class="absolute inset-6 border border-[#C42B33]/40 transform rotate-45"></div>
-                
-                <!-- 菱形の上部の飾り紐 -->
-                <svg class="absolute -top-2 w-10 h-14 z-20 drop-shadow-sm" viewBox="0 0 60 80" fill="none" aria-hidden="true">
-                    <path d="M30 14C24 3 8 3 9 11C10 19 23 18 30 14C36 3 52 3 51 11C50 19 37 18 30 14Z" fill="none" stroke="#9E7C9B" stroke-width="3.5" stroke-linejoin="round"/>
-                    <path d="M30 14L23 36M30 14L37 36" stroke="#9E7C9B" stroke-width="3" stroke-linecap="round"/>
-                    <path d="M20 39L27 40.5L22 76L10 73.5Z M40 39L33 40.5L38 76L50 73.5Z" fill="#9E7C9B"/>
-                    <circle cx="23" cy="37" r="4.5" fill="#9E7C9B"/><circle cx="37" cy="37" r="4.5" fill="#9E7C9B"/>
-                    <circle cx="30" cy="14" r="4.5" fill="#9E7C9B"/>
-                </svg>
+       <!-- 初期画面：六角柱の木製おみくじ筒 & 菱形装飾 -->
+<section id="start-view" class="w-full max-w-md flex flex-col items-center">
+    <div class="relative w-72 h-72 md:w-80 md:h-80 flex items-center justify-center mt-8 mb-10">
+<!-- 外枠：inset-8 → inset-6 -->
+<div class="absolute inset-6 bg-[#FFFAF2]/90 border-2 border-[#E5C198] transform rotate-45 shadow-lg"></div>
+<!-- 内枠：inset-10 → inset-8 -->
+<div class="absolute inset-8 border border-[#C42B33]/40 transform rotate-45"></div>
 
-                <!-- 六角柱の木製おみくじ筒 SVG -->
-                <div id="omikuji-cylinder" class="relative top-4 z-10 flex flex-col items-center cursor-pointer select-none" onclick="drawOmikuji()">
-                    <svg class="w-44 h-60 md:w-52 md:h-72" viewBox="0 0 140 200">
-                        <defs>
-                            <clipPath id="stick-clip"><rect x="0" y="0" width="140" height="52"/></clipPath>
-                        </defs>
+<!-- 飾り紐：top-2 → top-0 -->
+<svg class="absolute top-0 w-10 h-14 z-20 drop-shadow-sm" viewBox="0 0 60 80" fill="none" aria-hidden="true">
+        <!-- 菱形の上部の飾り紐（菱形に合わせて少し下に調整：-top-2 → top-2） -->
+        <svg class="absolute top-2 w-10 h-14 z-20 drop-shadow-sm" viewBox="0 0 60 80" fill="none" aria-hidden="true">
+            <path d="M30 14C24 3 8 3 9 11C10 19 23 18 30 14C36 3 52 3 51 11C50 19 37 18 30 14Z" fill="none" stroke="#9E7C9B" stroke-width="3.5" stroke-linejoin="round"/>
+            <path d="M30 14L23 36M30 14L37 36" stroke="#9E7C9B" stroke-width="3" stroke-linecap="round"/>
+            <path d="M20 39L27 40.5L22 76L10 73.5Z M40 39L33 40.5L38 76L50 73.5Z" fill="#9E7C9B"/>
+            <circle cx="23" cy="37" r="4.5" fill="#9E7C9B"/><circle cx="37" cy="37" r="4.5" fill="#9E7C9B"/>
+            <circle cx="30" cy="14" r="4.5" fill="#9E7C9B"/>
+        </svg>
 
-                        <polygon points="30,52 50,62 50,162 30,152" fill="#C89766"/>
-                        <polygon points="50,62 90,62 90,162 50,162" fill="#B58051"/>
-                        <polygon points="90,62 110,52 110,152 90,162" fill="#9A6940"/>
+        <!-- 六角柱の木製おみくじ筒 SVG（大きさはそのまま） -->
+        <div id="omikuji-cylinder" class="relative top-4 z-10 flex flex-col items-center cursor-pointer select-none" onclick="drawOmikuji()">
+            <svg class="w-44 h-60 md:w-52 md:h-72" viewBox="0 0 140 200">
+                <defs>
+                    <clipPath id="stick-clip"><rect x="0" y="0" width="140" height="52"/></clipPath>
+                </defs>
 
-                        <polygon points="30,56 50,66 90,66 110,56 110,64 90,74 50,74 30,64" fill="#C42B33"/>
-                        <polygon points="30,140 50,150 90,150 110,140 110,148 90,158 50,158 30,148" fill="#C42B33"/>
+                <polygon points="30,52 50,62 50,162 30,152" fill="#C89766"/>
+                <polygon points="50,62 90,62 90,162 50,162" fill="#B58051"/>
+                <polygon points="90,62 110,52 110,152 90,162" fill="#9A6940"/>
 
-                        <polygon points="50,42 90,42 110,52 90,62 50,62 30,52" fill="#DDB487"/>
-                        <ellipse cx="70" cy="52" rx="8" ry="3.5" fill="#4A2E16"/>
+                <polygon points="30,56 50,66 90,66 110,56 110,64 90,74 50,74 30,64" fill="#C42B33"/>
+                <polygon points="30,140 50,150 90,150 110,140 110,148 90,158 50,158 30,148" fill="#C42B33"/>
 
-                        <g clip-path="url(#stick-clip)">
-                            <g id="omikuji-stick" class="transition-transform duration-500 ease-out" style="transform: translateY(38px);">
-                                <rect x="66" y="14" width="8" height="46" rx="1.5" fill="#FFFAF2"/>
-                                <rect x="66" y="14" width="8" height="12" rx="1.5" fill="#C42B33"/>
-                            </g>
-                        </g>
+                <polygon points="50,42 90,42 110,52 90,62 50,62 30,52" fill="#DDB487"/>
+                <ellipse cx="70" cy="52" rx="8" ry="3.5" fill="#4A2E16"/>
 
-                        <rect x="57" y="78" width="26" height="68" rx="4" fill="#FFFAF2"/>
-                        <g font-family="'Noto Serif JP', serif" font-size="14" font-weight="900" fill="#A82026" text-anchor="middle">
-                            <text x="70" y="95">お</text>
-                            <text x="70" y="110">み</text>
-                            <text x="70" y="125">く</text>
-                            <text x="70" y="140">じ</text>
-                        </g>
-                    </svg>
-                </div>
-            </div>
+                <g clip-path="url(#stick-clip)">
+                    <g id="omikuji-stick" class="transition-transform duration-500 ease-out" style="transform: translateY(38px);">
+                        <rect x="66" y="14" width="8" height="46" rx="1.5" fill="#FFFAF2"/>
+                        <rect x="66" y="14" width="8" height="12" rx="1.5" fill="#C42B33"/>
+                    </g>
+                </g>
 
-            <p id="status-text" class="text-sm md:text-base text-[#4A3B32]/80 mb-6 tracking-widest">
-                心を静めて、お引きください
-            </p>
-            <button id="draw-btn" onclick="drawOmikuji()" class="wafu-btn px-10 py-3.5 rounded-full text-lg font-bold tracking-[0.2em]">
-                おみくじを引く
-            </button>
-        </section>
+                <rect x="57" y="78" width="26" height="68" rx="4" fill="#FFFAF2"/>
+                <g font-family="'Noto Serif JP', serif" font-size="14" font-weight="900" fill="#A82026" text-anchor="middle">
+                    <text x="70" y="95">お</text>
+                    <text x="70" y="110">み</text>
+                    <text x="70" y="125">く</text>
+                    <text x="70" y="140">じ</text>
+                </g>
+            </svg>
+        </div>
+    </div>
+
+    <p id="status-text" class="text-sm md:text-base text-[#4A3B32]/80 mb-3 tracking-widest">
+        心を静めて、お引きください
+    </p>
+    <button id="draw-btn" onclick="drawOmikuji()" class="wafu-btn px-10 py-3.5 rounded-full text-lg font-bold tracking-[0.2em]">
+        おみくじを引く
+    </button>
+</section>
 
         <!-- 結果表示カード（初期は非表示） -->
         <section id="result-view" class="hidden w-full max-w-lg mx-auto">
