@@ -173,6 +173,8 @@
             ruby-position: under;
         }
         ruby rt {
+            display: block;
+            margin-top: 2px;
             font-size: 12px;
             font-weight: 400;
             letter-spacing: 0.15em;
@@ -963,7 +965,7 @@
             scrollToTop();
 
             if (result.rank !== "凶") {
-                launchConfetti(isFirst);
+                launchConfetti(isFirst, result.rank);
             }
         }
 
@@ -991,12 +993,20 @@
         window.addEventListener('resize', resizeCanvas);
         resizeCanvas();
 
-        const confettiColors = ['#E5C198', '#D9B082', '#C9A03D', '#C42B33', '#E6B3B6', '#FFFAF2'];
+        const baseConfettiColors = ['#E5C198', '#D9B082', '#C9A03D', '#C42B33', '#E6B3B6', '#FFFAF2'];
+        const yuzuConfettiColors = [...baseConfettiColors, '#7EC8E3', '#A3DCF0', '#8FD3E8'];
+        const mizuConfettiColors = [...baseConfettiColors, '#F4A7B9', '#E6B3B6', '#F8C3D0'];
 
-        function launchConfetti(isFirst) {
+        function getConfettiColors(rank) {
+            if (rank === '柚吉') return yuzuConfettiColors;
+            if (rank === '瑞吉') return mizuConfettiColors;
+            return baseConfettiColors;
+        }
+
+        function launchConfetti(isFirst, rank) {
             confettiParticles = [];
             const count = isFirst ? 90 : 20;
-            const colors = confettiColors;
+            const colors = getConfettiColors(rank);
             for (let i = 0; i < count; i++) {
                 confettiParticles.push({
                     x: Math.random() * canvas.width,
