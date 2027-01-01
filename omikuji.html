@@ -514,7 +514,7 @@
                         <div class="k-sub text-[#9E7C9B] font-semibold tracking-wider mb-1">開運の色</div>
                         <div class="flex items-center justify-center gap-2 font-bold text-[#4A3B32]">
                             <span id="res-color-swatch" class="color-swatch" aria-hidden="true"></span>
-                            <span id="res-color"></span>
+                            <span id="res-color" class="text-center leading-snug"></span>
                         </div>
                     </div>
                 </div>
@@ -524,6 +524,16 @@
                 <button id="back-btn" onclick="resetOmikuji()" class="wafu-btn px-8 py-3 rounded-full text-base font-bold tracking-[0.15em]">
                     もう一度引く
                 </button>
+
+                <div class="mt-5 pt-4 border-t border-[#E5C198]/60 text-left">
+                    <label for="x-post-text" class="block text-xs text-[#9E7C9B] font-semibold tracking-wider mb-1.5">
+                        Xにポストする内容（タップで全選択）
+                    </label>
+                    <textarea id="x-post-text" rows="4" readonly onclick="selectAndCopyPostText(this)" class="w-full rounded-md bg-[#FDF6E9] border border-[#E5C198] px-3 py-2 text-xs md:text-sm text-[#4A3B32] leading-relaxed focus:outline-none focus:border-[#C42B33]"></textarea>
+                    <p id="x-copy-hint" class="text-[11px] text-[#4A3B32]/70 mt-1">
+                        投稿できない場合はこちらをコピーしてXに貼り付けてください。
+                    </p>
+                </div>
             </div>
         </section>
 
@@ -975,6 +985,35 @@
             return span;
         }
 
+        function renderLuckyColor(luckyColor) {
+            const parenIndex = luckyColor.indexOf('（');
+            if (parenIndex === -1) {
+                return document.createTextNode(luckyColor);
+            }
+            const mainName = luckyColor.slice(0, parenIndex);
+            const reading = luckyColor.slice(parenIndex);
+            const fragment = document.createDocumentFragment();
+            fragment.appendChild(document.createTextNode(mainName));
+            fragment.appendChild(document.createElement('br'));
+            fragment.appendChild(document.createTextNode(reading));
+            return fragment;
+        }
+
+        function selectAndCopyPostText(textarea) {
+            textarea.select();
+            textarea.setSelectionRange(0, textarea.value.length);
+            const hint = document.getElementById('x-copy-hint');
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(textarea.value).then(() => {
+                    if (hint) hint.textContent = "選択しました（クリップボードにコピーしました）。";
+                }).catch(() => {
+                    if (hint) hint.textContent = "全選択しました。コピーしてXに貼り付けてください。";
+                });
+            } else if (hint) {
+                hint.textContent = "全選択しました。コピーしてXに貼り付けてください。";
+            }
+        }
+
         function showResult(result, count) {
             const isFirst = count === 1;
             const rankEl = document.getElementById('result-rank');
@@ -990,7 +1029,7 @@
             document.getElementById('res-money').textContent = result.money;
             document.getElementById('res-health').textContent = result.health;
             document.getElementById('res-item').textContent = result.item;
-            document.getElementById('res-color').textContent = result.luckyColor;
+            document.getElementById('res-color').replaceChildren(renderLuckyColor(result.luckyColor));
             document.getElementById('res-color-swatch').style.backgroundColor = result.luckyColorHex || '#E5C198';
 
             document.getElementById('start-view').classList.add('hidden');
@@ -1007,11 +1046,18 @@
             const shareRank = result.ruby ? `${result.rank}（${result.ruby}）` : result.rank;
             const shareWaka = result.wakaLines.join('\n');
             const label = isFirst ? "本日の1番くじ" : "本日のおみくじ";
-            const post = new URLSearchParams({
-                text: `【ルーガルーみくじ】${label}は「${shareRank}」でした！\n${shareWaka}\n#ルーガルーみくじ`
-            });
-            if (location.protocol.startsWith('http')) post.set('url', location.origin + location.pathname);
+            const shareUrl = location.protocol.startsWith('http') ? (location.origin + location.pathname) : '';
+            const tweetText = `【ルーガルーみくじ】${label}は「${shareRank}」でした！\n${shareWaka}\n#ルーガルーみくじ`;
+            const post = new URLSearchParams({ text: tweetText });
+            if (shareUrl) post.set('url', shareUrl);
             document.getElementById('x-post').href = 'https://x.com/intent/post?' + post;
+
+            const postBox = document.getElementById('x-post-text');
+            postBox.value = shareUrl ? `${tweetText}\n${shareUrl}` : tweetText;
+            const copyHint = document.getElementById('x-copy-hint');
+            if (copyHint) {
+                copyHint.textContent = "投稿できない場合はこちらをコピーしてXに貼り付けてください。";
+            }
             scrollToTop();
 
             if (result.rank !== "凶") {
