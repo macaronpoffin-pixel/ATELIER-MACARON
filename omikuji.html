@@ -524,16 +524,17 @@
                 <button id="back-btn" onclick="resetOmikuji()" class="wafu-btn px-8 py-3 rounded-full text-base font-bold tracking-[0.15em]">
                     もう一度引く
                 </button>
+            </div>
 
-                <div class="mt-5 pt-4 border-t border-[#E5C198]/60 text-left">
-                    <label for="x-post-text" class="block text-xs text-[#9E7C9B] font-semibold tracking-wider mb-1.5">
-                        Xにポストする内容（タップで全選択）
-                    </label>
-                    <textarea id="x-post-text" rows="4" readonly onclick="selectAndCopyPostText(this)" class="w-full rounded-md bg-[#FDF6E9] border border-[#E5C198] px-3 py-2 text-xs md:text-sm text-[#4A3B32] leading-relaxed focus:outline-none focus:border-[#C42B33]"></textarea>
-                    <p id="x-copy-hint" class="text-[11px] text-[#4A3B32]/70 mt-1">
-                        投稿できない場合はこちらをコピーしてXに貼り付けてください。
-                    </p>
-                </div>
+            <!-- くじ本体から切り離したX投稿文テキストボックス -->
+            <div class="mt-6 rounded-lg bg-[#FFFAF2] border border-[#E5C198] p-4 shadow-sm text-left">
+                <label for="x-post-text" class="block text-xs text-[#9E7C9B] font-semibold tracking-wider mb-1.5">
+                    Xにポストする内容（タップで全選択）
+                </label>
+                <textarea id="x-post-text" rows="3" readonly onclick="selectAndCopyPostText(this)" class="w-full rounded-md bg-[#FDF6E9] border border-[#E5C198] px-3 py-1.5 text-xs md:text-sm text-[#4A3B32] leading-snug focus:outline-none focus:border-[#C42B33]"></textarea>
+                <p id="x-copy-hint" class="text-[11px] text-[#4A3B32]/70 mt-1">
+                    投稿できない場合はこちらをコピーしてXに貼り付けてください。
+                </p>
             </div>
         </section>
 
