@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>雅（みやび）おみくじ</title>
+    <title>ルーガルーみくじ</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Fonts: Noto Serif JP -->
@@ -43,17 +43,16 @@
             background-attachment: fixed;
         }
 
-  /* 例1：1本 30px（1周期 60px）に広げる場合 */
-.washi-bg::before {
-    content: '';
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    background: repeating-linear-gradient(135deg,
-        transparent 0 30px,
-        rgba(217, 176, 130, 0.04) 30px 60px);
-}
+        .washi-bg::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            z-index: -1;
+            pointer-events: none;
+            background: repeating-linear-gradient(135deg,
+                transparent 0 30px,
+                rgba(217, 176, 130, 0.04) 30px 60px);
+        }
 
         /* 上下の市松模様（チェッカーボード）帯 */
         .ichimatsu-band {
@@ -169,6 +168,25 @@
             pointer-events: none;
         }
 
+        /* ルビのバランス調整（控えめなサイズ＆文言の下に表示） */
+        ruby {
+            ruby-position: under;
+        }
+        ruby rt {
+            font-size: 12px;
+            font-weight: 400;
+            letter-spacing: 0.15em;
+            color: #9E7C9B;
+            line-height: 1.4;
+        }
+
+        /* 和歌の折り返し・行間調整 */
+        .waka-text {
+            line-height: 1.9;
+            word-break: keep-all;
+            overflow-wrap: anywhere;
+        }
+
         /* 浮遊する背景装飾のアニメーション */
         @keyframes gentleFloat {
             0%, 100% { transform: translateY(0px) rotate(0deg); }
@@ -209,11 +227,25 @@
         #result-view.kuji-again .wafu-frame { background: #FFFAF2; border: 2px solid #C42B33; }
         #result-view.kuji-again .k-badge { display: none; }
 
-        .k-badge { display: inline-block; padding: 2px 16px; border: 2px solid; border-radius: 999px;
-                   font-size: 13px; font-weight: 900; letter-spacing: 0.2em; }
-        .x-btn { display: block; width: fit-content; margin: 0 auto 12px; padding: 10px 28px; border-radius: 999px;
-                 background: #111; color: #fff; font-weight: 700; }
-
+        .k-badge {
+            display: inline-block;
+            padding: 2px 16px;
+            border: 2px solid;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 900;
+            letter-spacing: 0.2em;
+        }
+        .x-btn {
+            display: block;
+            width: fit-content;
+            margin: 0 auto 12px;
+            padding: 10px 28px;
+            border-radius: 999px;
+            background: #111;
+            color: #fff;
+            font-weight: 700;
+        }
     </style>
 </head>
 <body class="washi-bg flex flex-col justify-between min-h-screen">
@@ -224,7 +256,6 @@
     <!-- 上部の市松模様帯 -->
     <header class="w-full relative z-20">
         <div class="ichimatsu-band ichimatsu-border-top"></div>
-        <!-- 上部の紫破線アクセント -->
         <div class="w-full max-w-5xl mx-auto px-4 pt-3">
             <div class="purple-dash-line"></div>
         </div>
@@ -335,7 +366,7 @@
             <p id="test-badge" class="hidden text-xs font-bold text-[#A82026] mb-2">テストモード（回数は保存されません）</p>
             <div class="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-[#FFFAF2]/80 border border-[#E5C198] shadow-sm mb-2">
                 <span class="w-1.5 h-1.5 rounded-full bg-[#C42B33]"></span>
-                <span class="text-xs md:text-sm tracking-[0.25em] text-[#9E7C9B] font-semibold">開運招福・雅おみくじ</span>
+                <span class="text-xs md:text-sm tracking-[0.25em] text-[#9E7C9B] font-semibold">ルーガルーみくじ</span>
                 <span class="w-1.5 h-1.5 rounded-full bg-[#C42B33]"></span>
             </div>
             <h1 class="text-3xl md:text-4xl font-bold tracking-[0.15em] text-[#A82026] drop-shadow-sm">
@@ -345,13 +376,11 @@
 
         <!-- 初期画面：六角柱の木製おみくじ筒 & 菱形装飾 -->
         <section id="start-view" class="w-full max-w-md flex flex-col items-center">
-            <!-- 菱形の背景フレーム -->
             <div class="relative w-72 h-72 md:w-80 md:h-80 flex items-center justify-center mt-10 mb-12 md:mb-14">
-                <!-- 菱形の外枠 -->
                 <div class="absolute inset-4 bg-[#FFFAF2]/90 border-2 border-[#E5C198] transform rotate-45 shadow-lg"></div>
                 <div class="absolute inset-6 border border-[#C42B33]/40 transform rotate-45"></div>
                 
-                <!-- 菱形の上部の飾り紐（総角結び／リボン風SVG） -->
+                <!-- 菱形の上部の飾り紐 -->
                 <svg class="absolute -top-2 w-10 h-14 z-20 drop-shadow-sm" viewBox="0 0 60 80" fill="none" aria-hidden="true">
                     <path d="M30 14C24 3 8 3 9 11C10 19 23 18 30 14C36 3 52 3 51 11C50 19 37 18 30 14Z" fill="none" stroke="#9E7C9B" stroke-width="3.5" stroke-linejoin="round"/>
                     <path d="M30 14L23 36M30 14L37 36" stroke="#9E7C9B" stroke-width="3" stroke-linecap="round"/>
@@ -364,24 +393,19 @@
                 <div id="omikuji-cylinder" class="relative top-4 z-10 flex flex-col items-center cursor-pointer select-none" onclick="drawOmikuji()">
                     <svg class="w-44 h-60 md:w-52 md:h-72" viewBox="0 0 140 200">
                         <defs>
-                            <!-- 穴より上だけ棒を見せる -->
                             <clipPath id="stick-clip"><rect x="0" y="0" width="140" height="52"/></clipPath>
                         </defs>
 
-                        <!-- 本体（3面をベタ塗り） -->
                         <polygon points="30,52 50,62 50,162 30,152" fill="#C89766"/>
                         <polygon points="50,62 90,62 90,162 50,162" fill="#B58051"/>
                         <polygon points="90,62 110,52 110,152 90,162" fill="#9A6940"/>
 
-                        <!-- 赤い帯 -->
                         <polygon points="30,56 50,66 90,66 110,56 110,64 90,74 50,74 30,64" fill="#C42B33"/>
                         <polygon points="30,140 50,150 90,150 110,140 110,148 90,158 50,158 30,148" fill="#C42B33"/>
 
-                        <!-- 蓋と穴 -->
                         <polygon points="50,42 90,42 110,52 90,62 50,62 30,52" fill="#DDB487"/>
                         <ellipse cx="70" cy="52" rx="8" ry="3.5" fill="#4A2E16"/>
 
-                        <!-- おみくじ棒（穴から出る） -->
                         <g clip-path="url(#stick-clip)">
                             <g id="omikuji-stick" class="transition-transform duration-500 ease-out" style="transform: translateY(38px);">
                                 <rect x="66" y="14" width="8" height="46" rx="1.5" fill="#FFFAF2"/>
@@ -389,7 +413,6 @@
                             </g>
                         </g>
 
-                        <!-- ラベル（おみくじ） -->
                         <rect x="57" y="78" width="26" height="68" rx="4" fill="#FFFAF2"/>
                         <g font-family="'Noto Serif JP', serif" font-size="14" font-weight="900" fill="#A82026" text-anchor="middle">
                             <text x="70" y="95">お</text>
@@ -401,7 +424,6 @@
                 </div>
             </div>
 
-            <!-- 案内テキスト & ボタン -->
             <p id="status-text" class="text-sm md:text-base text-[#4A3B32]/80 mb-6 tracking-widest">
                 心を静めて、お引きください
             </p>
@@ -413,18 +435,16 @@
         <!-- 結果表示カード（初期は非表示） -->
         <section id="result-view" class="hidden w-full max-w-lg mx-auto">
             <div class="wafu-frame rounded-lg p-6 md:p-8 text-center">
-                <!-- カード上部の飾りリボン -->
                 <div class="flex justify-center -mt-10 mb-3">
                     <svg class="k-ribbon w-12 h-16 drop-shadow-sm" viewBox="0 0 60 80" fill="none" aria-hidden="true">
-                    <path d="M30 14C24 3 8 3 9 11C10 19 23 18 30 14C36 3 52 3 51 11C50 19 37 18 30 14Z" fill="none" stroke="#9E7C9B" stroke-width="3.5" stroke-linejoin="round"/>
-                    <path d="M30 14L23 36M30 14L37 36" stroke="#9E7C9B" stroke-width="3" stroke-linecap="round"/>
-                    <path d="M20 39L27 40.5L22 76L10 73.5Z M40 39L33 40.5L38 76L50 73.5Z" fill="#9E7C9B"/>
-                    <circle cx="23" cy="37" r="4.5" fill="#9E7C9B"/><circle cx="37" cy="37" r="4.5" fill="#9E7C9B"/>
-                    <circle cx="30" cy="14" r="4.5" fill="#9E7C9B"/>
-                </svg>
+                        <path d="M30 14C24 3 8 3 9 11C10 19 23 18 30 14C36 3 52 3 51 11C50 19 37 18 30 14Z" fill="none" stroke="#9E7C9B" stroke-width="3.5" stroke-linejoin="round"/>
+                        <path d="M30 14L23 36M30 14L37 36" stroke="#9E7C9B" stroke-width="3" stroke-linecap="round"/>
+                        <path d="M20 39L27 40.5L22 76L10 73.5Z M40 39L33 40.5L38 76L50 73.5Z" fill="#9E7C9B"/>
+                        <circle cx="23" cy="37" r="4.5" fill="#9E7C9B"/><circle cx="37" cy="37" r="4.5" fill="#9E7C9B"/>
+                        <circle cx="30" cy="14" r="4.5" fill="#9E7C9B"/>
+                    </svg>
                 </div>
 
-                <!-- 運勢タイトル -->
                 <div class="mb-5 pb-4 border-b border-[#E5C198]/60">
                     <span id="result-badge" class="k-badge mb-2">1番くじ</span>
                     <p id="result-caption" class="k-sub text-xs tracking-[0.3em] text-[#9E7C9B] mb-1">本日はじめてのおみくじ</p>
@@ -433,55 +453,48 @@
                     </div>
                 </div>
 
-                <!-- 今日のひとこと（和歌風） -->
                 <div class="k-box bg-[#FDF6E9] rounded-md px-5 py-4 mb-6 border border-[#E5C198]/50 relative">
                     <span class="absolute top-1 left-2 text-[#E5C198] text-lg font-serif">“</span>
-                    <p id="result-message" class="text-sm md:text-base leading-relaxed text-[#4A3B32] font-medium tracking-wider">
-                        春風に ほころぶ梅の 枝先に 新たな光 満ちわたるかな
-                    </p>
+                    <p id="result-message" class="waka-text text-sm md:text-base text-[#4A3B32] font-medium tracking-wider"></p>
                     <span class="absolute bottom-0 right-2 text-[#E5C198] text-lg font-serif">”</span>
                 </div>
 
-                <!-- 項目別運勢 -->
                 <div class="grid grid-cols-1 gap-2.5 text-left mb-6 text-sm md:text-base">
                     <div class="k-row flex items-start bg-[#FFFAF2] px-3 py-2 rounded border-l-4 border-[#C42B33]">
                         <span class="font-bold text-[#A82026] w-16 shrink-0">願望</span>
-                        <span id="res-wish" class="text-[#4A3B32]">思いがけない好機に恵まれ、叶う兆しあり。</span>
+                        <span id="res-wish" class="text-[#4A3B32]"></span>
                     </div>
                     <div class="k-row flex items-start bg-[#FFFAF2] px-3 py-2 rounded border-l-4 border-[#E6B3B6]">
                         <span class="font-bold text-[#A82026] w-16 shrink-0">恋愛</span>
-                        <span id="res-love" class="text-[#4A3B32]">誠意を持って接すれば、良き縁が深まります。</span>
+                        <span id="res-love" class="text-[#4A3B32]"></span>
                     </div>
                     <div class="k-row flex items-start bg-[#FFFAF2] px-3 py-2 rounded border-l-4 border-[#9E7C9B]">
                         <span class="font-bold text-[#A82026] w-16 shrink-0">学業</span>
-                        <span id="res-study" class="text-[#4A3B32]">日々の積み重ねが実を結ぶ時。自信を持って。</span>
+                        <span id="res-study" class="text-[#4A3B32]"></span>
                     </div>
                     <div class="k-row flex items-start bg-[#FFFAF2] px-3 py-2 rounded border-l-4 border-[#D9B082]">
                         <span class="font-bold text-[#A82026] w-16 shrink-0">金運</span>
-                        <span id="res-money" class="text-[#4A3B32]">堅実な選択が吉。必要なものへの投資は良し。</span>
+                        <span id="res-money" class="text-[#4A3B32]"></span>
                     </div>
                     <div class="k-row flex items-start bg-[#FFFAF2] px-3 py-2 rounded border-l-4 border-[#E5C198]">
                         <span class="font-bold text-[#A82026] w-16 shrink-0">健康</span>
-                        <span id="res-health" class="text-[#4A3B32]">心身ともに健やか。早寝早起きを心がけて。</span>
+                        <span id="res-health" class="text-[#4A3B32]"></span>
                     </div>
                 </div>
 
-                <!-- ラッキーアイテム & カラー -->
                 <div class="grid grid-cols-2 gap-3 mb-7 text-xs md:text-sm">
                     <div class="k-box bg-[#FDF6E9] p-3 rounded border border-[#E5C198]/70">
                         <div class="k-sub text-[#9E7C9B] font-semibold tracking-wider mb-1">開運の品</div>
-                        <div id="res-item" class="font-bold text-[#4A3B32]">木製のしおり</div>
+                        <div id="res-item" class="font-bold text-[#4A3B32]"></div>
                     </div>
                     <div class="k-box bg-[#FDF6E9] p-3 rounded border border-[#E5C198]/70">
                         <div class="k-sub text-[#9E7C9B] font-semibold tracking-wider mb-1">開運の色</div>
-                        <div id="res-color" class="font-bold text-[#4A3B32]">茜色（あかねいろ）</div>
+                        <div id="res-color" class="font-bold text-[#4A3B32]"></div>
                     </div>
                 </div>
 
-                <!-- Xにポスト -->
                 <a id="x-post" class="x-btn" href="https://x.com/intent/post" target="_blank" rel="noopener noreferrer">Xにポストする</a>
 
-                <!-- もう一度引く -->
                 <button id="back-btn" onclick="resetOmikuji()" class="wafu-btn px-8 py-3 rounded-full text-base font-bold tracking-[0.15em]">
                     もう一度引く
                 </button>
@@ -499,125 +512,327 @@
     </footer>
 
     <script>
-        // おみくじデータ（確率：大吉15%・中吉25%・小吉25%・吉20%・末吉10%・凶5%）
+        // wakaLines: [上の句（5・7・5）, 下の句（7・7）] で改行を自然に制御
         const omikujiData = [
             {
                 rank: "大吉",
-                probability: 15,
+                probability: 14,
                 color: "#C42B33",
-                message: "春風に ほころぶ梅の 枝先に 新たな光 満ちわたるかな",
-                wish: "望み通りに叶う時。迷わず一歩を踏み出しましょう。",
-                love: "素直な想いが相手に届き、温かな絆が結ばれます。",
-                study: "努力が花開く時。目標を少し高めに設定して吉。",
-                money: "思わぬ臨時収入や、嬉しい恵みがありそうです。",
-                health: "気力・体力ともに充実。何事も前向きに取り組めます。",
-                item: "金箔の付いた小物",
-                luckyColor: "茜色（あかねいろ）"
+                variants: [
+                    {
+                        wakaLines: ["春風に ほころぶ梅の 枝先に", "新たな光 満ちわたるかな"],
+                        wish: "望み通りに叶う時。迷わず一歩を踏み出しましょう。",
+                        love: "素直な想いが相手に届き、温かな絆が結ばれます。",
+                        study: "努力が花開く時。目標を少し高めに設定して吉。",
+                        money: "思わぬ臨時収入や、嬉しい恵みがありそうです。",
+                        health: "気力・体力ともに充実。何事も前向きに取り組めます。",
+                        item: "金箔の付いた小物",
+                        luckyColor: "茜色（あかねいろ）"
+                    },
+                    {
+                        wakaLines: ["朝霧を 晴らす日輪 高らかに", "行く手照らすよ 黄金の道"],
+                        wish: "思い描いた青写真が形になりやすい好機です。",
+                        love: "笑顔が呼び水となり、心通う素敵な時間が訪れます。",
+                        study: "集中力が冴えわたり、難題もすっと解ける兆し。",
+                        money: "巡りが良く、価値あるものとの出会いがあります。",
+                        health: "軽やかな足取りで過ごせる日。深呼吸を忘れずに。",
+                        item: "真鍮の鍵・チャーム",
+                        luckyColor: "山吹色（やまぶきいろ）"
+                    },
+                    {
+                        wakaLines: ["満開の 花の下にて 吹く風も", "追い風となり 船は進むよ"],
+                        wish: "周囲の祝福を受けながら、大きな前進が期待できます。",
+                        love: "お互いを高め合える、深い信頼関係が築けそう。",
+                        study: "閃きが冴える時。思いついた工夫はすぐ試して吉。",
+                        money: "実り多き日。人への気配りが福を呼び込みます。",
+                        health: "体調も上向き。美味しい食事で英気を養いましょう。",
+                        item: "紅白の組紐",
+                        luckyColor: "朱色（しゅいろ）"
+                    }
+                ]
+            },
+            {
+                rank: "柚吉",
+                ruby: "ユズきち",
+                probability: 2,
+                color: "#D48806",
+                variants: [
+                    {
+                        wakaLines: ["柚子の香の 立ち昇る湯に 浸るごと", "澄み渡りゆく 今日の幸かな"],
+                        wish: "爽やかな追い風が吹き、思いがけない吉報が届く兆し。",
+                        love: "ほっと安らげる距離感で、自然と心が寄り添う日。",
+                        study: "気分をすっきり切り替えると、一気に吸収できる時。",
+                        money: "香りや癒やしへの投資が、巡り巡って良い運気に。",
+                        health: "心身の巡りが整う日。温かい飲み物でさらに吉。",
+                        item: "柚子の香りのお香・入浴剤",
+                        luckyColor: "柚子色（ゆずいろ）"
+                    },
+                    {
+                        wakaLines: ["黄金色の 実は枝たわわ ほろ苦さ", "甘さに変わる 恵みの刻よ"],
+                        wish: "少し意外なルートから、望んでいた展開が開けます。",
+                        love: "飾らない言葉が魅力になり、温かな会話が弾みそう。",
+                        study: "細部のこだわりが光る時。丁寧な仕上げが吉。",
+                        money: "小さな福が重なり、気持ちにもゆとりが生まれます。",
+                        health: "呼吸が深まり、穏やかな活力が満ちる一日。",
+                        item: "柑橘系のキャンディ・お茶",
+                        luckyColor: "檸檬色（れもんいろ）"
+                    }
+                ]
             },
             {
                 rank: "中吉",
-                probability: 25,
+                probability: 24,
                 color: "#A82026",
-                message: "焦らずとも 歩みを止めぬ その先に 必ず咲かん 幸の白梅",
-                wish: "時間はかかりますが、周囲の助けを得て叶います。",
-                love: "穏やかな関係が続きます。感謝の言葉を忘れずに。",
-                study: "基礎を大切にすることで、着実に力が身につきます。",
-                money: "収支のバランスが整う時。計画的な貯蓄が吉。",
-                health: "規則正しい生活を心がければ、健やかに過ごせます。",
-                item: "温かい緑茶・急須",
-                luckyColor: "生成り色（きなりいろ）"
+                variants: [
+                    {
+                        wakaLines: ["焦らずとも 歩みを止めぬ その先に", "必ず咲かん 幸の白梅"],
+                        wish: "時間はかかりますが、周囲の助けを得て叶います。",
+                        love: "穏やかな関係が続きます。感謝の言葉を忘れずに。",
+                        study: "基礎を大切にすることで、着実に力が身につきます。",
+                        money: "収支のバランスが整う時。計画的な貯蓄が吉。",
+                        health: "規則正しい生活を心がければ、健やかに過ごせます。",
+                        item: "温かい緑茶・急須",
+                        luckyColor: "生成り色（きなりいろ）"
+                    },
+                    {
+                        wakaLines: ["川面の 揺らぐ光の 粒ごとに", "確かな希望 宿る朝かな"],
+                        wish: "丁寧な準備が実を結び、納得の結果につながります。",
+                        love: "小さな優しさが相手の心を温める一日になりそう。",
+                        study: "ノートや資料の整理が、理解を一段深めます。",
+                        money: "必要な出費と節約のメリハリが上手につく時。",
+                        health: "適度な散歩が気分転換に。肩の力を抜いて吉。",
+                        item: "陶器の湯呑み",
+                        luckyColor: "藍鼠（あいねず）"
+                    },
+                    {
+                        wakaLines: ["梢より こぼれる木漏れ日 受け止めて", "今日の歩幅で 前へ進まん"],
+                        wish: "落ち着いて取り組めば、良い流れに乗れます。",
+                        love: "聞き役に回ると、相手の本音が自然に引き出せそう。",
+                        study: "得意な単元を足掛かりに、苦手にも挑戦して吉。",
+                        money: "長期的な視点での買い物が満足度を高めます。",
+                        health: "睡眠の質を整えることで、翌日の冴えが変わります。",
+                        item: "綿麻の巾着",
+                        luckyColor: "萌黄（もえぎ）"
+                    }
+                ]
+            },
+            {
+                rank: "瑞吉",
+                ruby: "ミズきち",
+                probability: 2,
+                color: "#D48806",
+                variants: [
+                    {
+                        wakaLines: ["瑞々しき 若葉の雫 光りては", "めでたき兆し 告げる朝なり"],
+                        wish: "めでたい瑞兆あり。新しい挑戦に好機。",
+                        love: "みずみずしいときめきと、澄んだ信頼が芽生える時。",
+                        study: "新しい視点が開け、学びの楽しさを実感できそう。",
+                        money: "清らかな流れが生まれ、健やかな実りにつながります。",
+                        health: "瑞々しい気力に満ちる日。朝の光と水を大切に。",
+                        item: "翡翠や緑の石のアクセサリー",
+                        luckyColor: "瑞緑（みずみどり）"
+                    },
+                    {
+                        wakaLines: ["朝露に 映る空色 澄みきって", "めでたき縁 結ぶ一日"],
+                        wish: "良いご縁やタイミングに恵まれ、物事が滑らかに進みます。",
+                        love: "素直な笑顔が相手を惹きつけ、心地よい関係に。",
+                        study: "大切な要点をすっと掴める、冴えた一日になりそう。",
+                        money: "無理のない巡りが続き、安心感をもたらします。",
+                        health: "心と体のバランスが整い、すっきり過ごせる時。",
+                        item: "青磁の小皿・器",
+                        luckyColor: "青磁色（せいじいろ）"
+                    }
+                ]
             },
             {
                 rank: "小吉",
-                probability: 25,
+                probability: 24,
                 color: "#C42B33",
-                message: "雪解けの せせらぎ清く 流れゆく 小さな喜び 集まる一日",
-                wish: "身近なところにヒントあり。丁寧な対応を心がけて。",
-                love: "自然体で接することが、良縁を引き寄せる鍵に。",
-                study: "得意な分野を伸ばすことで、全体の調子が上がります。",
-                money: "無駄遣いを控えることで、後々大きな余裕に。",
-                health: "少し疲れが出やすい時。夜はゆっくり温まりましょう。",
-                item: "和紙のハンカチ",
-                luckyColor: "藤紫（ふじむらさき）"
+                variants: [
+                    {
+                        wakaLines: ["雪解けの せせらぎ清く 流れゆく", "小さな喜び 集まる一日"],
+                        wish: "身近なところにヒントあり。丁寧な対応を心がけて。",
+                        love: "自然体で接することが、良縁を引き寄せる鍵に。",
+                        study: "得意な分野を伸ばすことで、全体の調子が上がります。",
+                        money: "無駄遣いを控えることで、後々大きな余裕に。",
+                        health: "少し疲れが出やすい時。夜はゆっくり温まりましょう。",
+                        item: "和紙のハンカチ",
+                        luckyColor: "藤紫（ふじむらさき）"
+                    },
+                    {
+                        wakaLines: ["軒先に 訪れる鳥 告げる声", "ささやかな福 運んでくるよ"],
+                        wish: "小さな「できた」を積み重ねると道が開けます。",
+                        love: "さりげない気遣いが好印象。挨拶を大切に。",
+                        study: "短時間でも毎日続けることが、確かな力になります。",
+                        money: "クーポンやポイントなど、細やかなお得が味方に。",
+                        health: "水分補給とこまめな休憩で、心地よく過ごせます。",
+                        item: "ガラスの箸置き・小皿",
+                        luckyColor: "桜色（さくらいろ）"
+                    },
+                    {
+                        wakaLines: ["夕凪の 静けさの中 ほのかにも", "灯る明かりに ほっと息つく"],
+                        wish: "無理をせず、今の自分にできることから始めて吉。",
+                        love: "共通の趣味や話題から、会話が弾みやすい時。",
+                        study: "声に出して読み返すと、覚えたい点がはっきりします。",
+                        money: "衝動的な出費より、長く使える日用品が吉。",
+                        health: "目元や首元を温めると、一日の疲れが和らぎます。",
+                        item: "鈴の付いたストラップ",
+                        luckyColor: "浅葱色（あさぎいろ）"
+                    }
+                ]
             },
             {
                 rank: "吉",
-                probability: 20,
+                probability: 19,
                 color: "#9E7C9B",
-                message: "雲間より 差し込む光の 優しさに 心を委ねて 微笑むがよし",
-                wish: "急がず待つ姿勢が運気を上げます。機を待ちましょう。",
-                love: "焦りは禁物。まずは友人としての信頼を深めて。",
-                study: "復習に力を入れると、思わぬ発見がありそうです。",
-                money: "大きな変動はありません。堅実な日々を大切に。",
-                health: "ストレッチや深呼吸で、心の緊張をほぐすと吉。",
-                item: "お香・アロマ",
-                luckyColor: "薄紅（うすべに）"
+                variants: [
+                    {
+                        wakaLines: ["雲間より 差し込む光の 優しさに", "心を委ねて 微笑むがよし"],
+                        wish: "急がず待つ姿勢が運気を上げます。機を待ちましょう。",
+                        love: "焦りは禁物。まずは友人としての信頼を深めて。",
+                        study: "復習に力を入れると、思わぬ発見がありそうです。",
+                        money: "大きな変動はありません。堅実な日々を大切に。",
+                        health: "ストレッチや深呼吸で、心の緊張をほぐすと吉。",
+                        item: "お香・アロマ",
+                        luckyColor: "薄紅（うすべに）"
+                    },
+                    {
+                        wakaLines: ["旅立ちの 荷を調えて 待つ刻に", "静かな風が 背中を押すよ"],
+                        wish: "条件やタイミングを見極めてから動くと安心です。",
+                        love: "返信の速さより、温かみのある言葉を心がけて。",
+                        study: "わからない箇所を付箋で印をつけておくと吉。",
+                        money: "財布の中をすっきり整えると、金運も落ち着きます。",
+                        health: "姿勢を意識して座るだけでも、気分が整いやすい日。",
+                        item: "文庫本のカバー",
+                        luckyColor: "葡萄色（えびいろ）"
+                    },
+                    {
+                        wakaLines: ["月影の 映す水面に 揺れる灯", "焦らず待てば 夜は明けるなり"],
+                        wish: "今は情報を集める時期。納得してから決断を。",
+                        love: "相手の良いところを一つ見つけると距離が縮まります。",
+                        study: "基本問題の見直しで、取りこぼしを防げる時。",
+                        money: "予算を決めてから出かけると、気持ちよく使えます。",
+                        health: "夜更かしを控えて、穏やかな眠りを大切に。",
+                        item: "ハーブティー",
+                        luckyColor: "撫子色（なでしこいろ）"
+                    }
+                ]
             },
             {
                 rank: "末吉",
                 probability: 10,
                 color: "#D9B082",
-                message: "冬の夜も やがて明けゆく 兆しあり 希望の種を 胸に抱けよ",
-                wish: "今は準備の時期。焦らず力を蓄えることで未来が開けます。",
-                love: "自分磨きを楽しむことで、素敵な出会いが訪れます。",
-                study: "一歩ずつ着実に。分からないことは素直に尋ねて吉。",
-                money: "衝動買いに注意。本当に必要なものを見極めましょう。",
-                health: "冷えに気をつけて、温かい食事を摂るようにしましょう。",
-                item: "木製のしおり",
-                luckyColor: "シャンパンゴールド"
+                variants: [
+                    {
+                        wakaLines: ["冬の夜も やがて明けゆく 兆しあり", "希望の種を 胸に抱けよ"],
+                        wish: "今は準備の時期。焦らず力を蓄えることで未来が開けます。",
+                        love: "自分磨きを楽しむことで、素敵な出会いが訪れます。",
+                        study: "一歩ずつ着実に。分からないことは素直に尋ねて吉。",
+                        money: "衝動買いに注意。本当に必要なものを見極めましょう。",
+                        health: "冷えに気をつけて、温かい食事を摂るようにしましょう。",
+                        item: "木製のしおり",
+                        luckyColor: "シャンパンゴールド"
+                    },
+                    {
+                        wakaLines: ["凍てつくも 土の下では 根が伸びる", "春を待つ日の 力ためんと"],
+                        wish: "すぐ結果が出なくても、水面下の努力は無駄になりません。",
+                        love: "自分の時間を大切にすると、魅力的な雰囲気に。",
+                        study: "量より質を意識して、一つずつ確実に理解を。",
+                        money: "サブスクや固定費の見直しに良いタイミングです。",
+                        health: "足元を冷やさない工夫を。靴下やひざ掛けが味方に。",
+                        item: "木の匙・カトラリー",
+                        luckyColor: "琥珀色（こはくいろ）"
+                    },
+                    {
+                        wakaLines: ["薄氷の 溶ける音聞く 早春に", "静かに整う 心の景色"],
+                        wish: "白黒つけようとせず、柔軟な余白を残して吉。",
+                        love: "連絡は控えめでも、誠実な態度が伝わります。",
+                        study: "復習中心で、うろ覚えの箇所を丁寧に埋めましょう。",
+                        money: "見栄や勢いでの買い物は控え、手持ちを活かして吉。",
+                        health: "温かいスープや汁物で、内側からほっと温まって。",
+                        item: "竹製の小物入れ",
+                        luckyColor: "砂色（すないろ）"
+                    }
+                ]
             },
             {
                 rank: "凶",
                 probability: 5,
                 color: "#5D5260",
-                message: "雨降れば 地固まるなり 静かにと 身の回り整え 明日を待つべし",
-                wish: "今は無理に進まず、足元を見直す良い機会です。",
-                love: "言葉の行き違いに注意。相手の話に耳を傾けて。",
-                study: "集中が切れやすい日。こまめな休憩を取りましょう。",
-                money: "大きな出費は控え、節約と整理を心がけて吉。",
-                health: "睡眠不足に注意。早めに休んで体力を回復させて。",
-                item: "温かい白湯（さゆ）",
-                luckyColor: "墨色（すみいろ）"
+                variants: [
+                    {
+                        wakaLines: ["雨降れば 地固まるなり 静かにと", "身の回り整え 明日を待つべし"],
+                        wish: "今は無理に進まず、足元を見直す良い機会です。",
+                        love: "言葉の行き違いに注意。相手の話に耳を傾けて。",
+                        study: "集中が切れやすい日。こまめな休憩を取りましょう。",
+                        money: "大きな出費は控え、節約と整理を心がけて吉。",
+                        health: "睡眠不足に注意。早めに休んで体力を回復させて。",
+                        item: "温かい白湯",
+                        luckyColor: "墨色（すみいろ）"
+                    },
+                    {
+                        wakaLines: ["霧深き 山道ゆえに 立ち止まり", "息を整えて 晴れ間待つなり"],
+                        wish: "大きな決断や契約は先延ばしにすると安心です。",
+                        love: "誤解が生まれやすい時。大切な話は落ち着いてから。",
+                        study: "難しい課題は後回しにし、簡単な作業から片付けて吉。",
+                        money: "財布や持ち物の管理をいつも以上に丁寧に。",
+                        health: "無理な予定を詰め込まず、休息を最優先にしましょう。",
+                        item: "塩の入ったお守り・小袋",
+                        luckyColor: "鈍色（にびいろ）"
+                    },
+                    {
+                        wakaLines: ["向かい風 吹く日は深く 頭垂れ", "嵐過ぎゆく 時を静待つ"],
+                        wish: "今は守りを固める時。現状維持で十分です。",
+                        love: "感情的になりやすい日。一呼吸おいてから返事を。",
+                        study: "ミスが起きやすいので、見直しをいつもより念入りに。",
+                        money: "賭け事や気まぐれな買い物は控えて吉。",
+                        health: "胃腸を労わる優しい食事で、体をいたわってあげて。",
+                        item: "無地の白いハンカチ",
+                        luckyColor: "鼠色（ねずみいろ）"
+                    }
+                ]
             }
         ];
 
         let isDrawing = false;
 
-        /**
-         * 確率に基づいておみくじ結果を抽選
-         */
+        function buildResultItem(item) {
+            const variant = item.variants[Math.floor(Math.random() * item.variants.length)];
+            return {
+                rank: item.rank,
+                ruby: item.ruby || "",
+                color: item.color,
+                ...variant
+            };
+        }
+
         function pickOmikujiByProbability() {
             const rand = Math.random() * 100;
             let cumulative = 0;
+            let chosen = omikujiData[0];
             for (const item of omikujiData) {
                 cumulative += item.probability;
                 if (rand < cumulative) {
-                    return item;
+                    chosen = item;
+                    break;
                 }
             }
-            return omikujiData[0];
+            return buildResultItem(chosen);
         }
 
-        /* ============================================
-           回数とテストモード
-           ?test=1            回数を保存しない（再読み込みで1回目に戻る）
-           ?test=1&rank=大吉  指定した運勢を出す
-        ============================================ */
         const STORAGE_KEY = 'miyabi-omikuji';
         const params = new URLSearchParams(location.search);
         const isTest = params.get('test') === '1';
-        let sessionCount = 0; // テスト中や保存できない環境で使う
+        let sessionCount = 0;
 
         const STICK_HIDDEN = 'translateY(38px)';
         const STICK_OUT = 'translateY(-8px)';
 
-        // 端末の日付（日本で使えば午前0時に切り替わる）
         function todayKey() {
             const d = new Date();
             return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
         }
 
-        // 今日引いた回数
         function getDrawCount() {
             if (isTest) return sessionCount;
             try {
@@ -635,19 +850,20 @@
             try {
                 localStorage.setItem(STORAGE_KEY, JSON.stringify({ date: todayKey(), count }));
             } catch (e) {
-                // 保存できない環境では、開いている間だけ数える
+                // 保存できない環境では開いている間だけ数える
             }
         }
 
         function pickResult() {
             if (isTest) {
                 const forced = omikujiData.find(item => item.rank === params.get('rank'));
-                if (forced) return forced;
+                if (forced) {
+                    return buildResultItem(forced);
+                }
             }
             return pickOmikujiByProbability();
         }
 
-        // 初期画面の表示を状態に合わせる
         function refreshStartView() {
             const count = getDrawCount();
             const btn = document.getElementById('draw-btn');
@@ -655,8 +871,7 @@
             btn.disabled = false;
             btn.classList.remove('opacity-70', 'cursor-not-allowed');
             btn.textContent = count ? "もう一度引く" : "おみくじを引く";
-            document.getElementById('status-text').textContent =
-                "心を静めて、お引きください";
+            document.getElementById('status-text').textContent = "心を静めて、お引きください";
             document.getElementById('omikuji-stick').style.transform = STICK_HIDDEN;
         }
 
@@ -664,9 +879,6 @@
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
-        /**
-         * おみくじを引く演出と結果表示
-         */
         function drawOmikuji() {
             if (isDrawing) return;
 
@@ -686,10 +898,8 @@
             statusText.textContent = "振っております…";
             stick.style.transform = STICK_HIDDEN;
 
-            // おみくじ筒を揺らす
             cylinder.classList.add('shaking');
 
-            // 約1.2秒後に棒を出して、少し見せてから結果を表示
             setTimeout(() => {
                 cylinder.classList.remove('shaking');
                 stick.style.transform = STICK_OUT;
@@ -701,16 +911,31 @@
             }, 1200);
         }
 
-        /**
-         * 抽選された結果をセットして表示
-         */
+        function renderRankLabel(result) {
+            if (!result.ruby) {
+                return result.rank;
+            }
+            return `<ruby>${result.rank}<rt>${result.ruby}</rt></ruby>`;
+        }
+
+        function renderWakaLines(lines) {
+            const span = document.createElement('span');
+            lines.forEach((line, idx) => {
+                if (idx > 0) span.appendChild(document.createElement('br'));
+                span.appendChild(document.createTextNode(line));
+            });
+            return span;
+        }
+
         function showResult(result, count) {
             const isFirst = count === 1;
             const rankEl = document.getElementById('result-rank');
-            rankEl.textContent = result.rank;
+            rankEl.innerHTML = renderRankLabel(result);
             rankEl.style.color = result.color;
 
-            document.getElementById('result-message').textContent = result.message;
+            const messageEl = document.getElementById('result-message');
+            messageEl.replaceChildren(renderWakaLines(result.wakaLines));
+
             document.getElementById('res-wish').textContent = result.wish;
             document.getElementById('res-love').textContent = result.love;
             document.getElementById('res-study').textContent = result.study;
@@ -719,7 +944,6 @@
             document.getElementById('res-item').textContent = result.item;
             document.getElementById('res-color').textContent = result.luckyColor;
 
-            // 画面切り替え
             document.getElementById('start-view').classList.add('hidden');
             const resultView = document.getElementById('result-view');
             resultView.classList.remove('hidden');
@@ -728,24 +952,21 @@
             document.getElementById('result-caption').textContent =
                 isFirst ? "本日はじめてのおみくじ" : "本日のおみくじ";
 
-            // Xの投稿画面に渡す文章（公開URLがあるときだけ添える）
+            const shareRank = result.ruby ? `${result.rank}（${result.ruby}）` : result.rank;
+            const shareWaka = result.wakaLines.join('\n');
             const label = isFirst ? "本日の1番くじ" : "本日のおみくじ";
             const post = new URLSearchParams({
-                text: `【雅おみくじ】${label}は「${result.rank}」でした！\n${result.message}\n#雅おみくじ`
+                text: `【ルーガルーみくじ】${label}は「${shareRank}」でした！\n${shareWaka}\n#ルーガルーみくじ`
             });
             if (location.protocol.startsWith('http')) post.set('url', location.origin + location.pathname);
             document.getElementById('x-post').href = 'https://x.com/intent/post?' + post;
             scrollToTop();
 
-            // 凶以外の時は紙吹雪（金箔風）を舞わせる
             if (result.rank !== "凶") {
                 launchConfetti(isFirst);
             }
         }
 
-        /**
-         * 初期画面に戻す
-         */
         function resetOmikuji() {
             const resultView = document.getElementById('result-view');
 
@@ -758,9 +979,6 @@
             scrollToTop();
         }
 
-        /* ============================================
-           金箔風の紙吹雪アニメーション
-        ============================================ */
         const canvas = document.getElementById('confetti-canvas');
         const ctx = canvas.getContext('2d');
         let confettiParticles = [];
@@ -773,7 +991,7 @@
         window.addEventListener('resize', resizeCanvas);
         resizeCanvas();
 
-        const confettiColors = ['#E5C198', '#D9B082', '#C42B33', '#E6B3B6', '#FFFAF2'];
+        const confettiColors = ['#E5C198', '#D9B082', '#C9A03D', '#C42B33', '#E6B3B6', '#FFFAF2'];
 
         function launchConfetti(isFirst) {
             confettiParticles = [];
@@ -828,7 +1046,6 @@
             ctx.clearRect(0, 0, canvas.width, canvas.height);
         }
 
-        // 起動時の表示。日付が変わってから画面に戻った場合にも更新する
         if (isTest) document.getElementById('test-badge').classList.remove('hidden');
         refreshStartView();
         document.addEventListener('visibilitychange', () => {
